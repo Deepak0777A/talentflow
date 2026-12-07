@@ -36,7 +36,7 @@ $deployScript = @"
 set -e
 
 echo "📦 Pulling latest images..."
-cd /app/job-portal
+cd /app/talentflow
 
 # Pull latest images from registry
 docker login -u `$DOCKER_USERNAME -p `$DOCKER_PASSWORD ghcr.io

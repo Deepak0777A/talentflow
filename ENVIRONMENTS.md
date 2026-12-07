@@ -7,9 +7,9 @@ the environments; the branch tells you which stage code is currently at.
 
 | Tier | Branch | Runs on | Spring profile | Frontend mode | DB name | Purpose |
 |---|---|---|---|---|---|---|
-| **dev** | `develop` | Your laptop | `dev` | `development` | `jobapp_dev_db` | Day-to-day coding, integration of feature branches |
-| **uat** | `uat` | A dedicated VM/host (not the prod box) | `uat` | `uat` | `jobapp_uat_db` | Pre-release testing with real infra (Eureka, Kafka, etc.) |
-| **prod** | `main` | Your existing EC2/OCI instance | `prod` | `production` | `jobapp_db` (unchanged) | Live traffic — **only branch that auto-deploys** |
+| **dev** | `develop` | Your laptop | `dev` | `development` | `talentflow_dev_db` | Day-to-day coding, integration of feature branches |
+| **uat** | `uat` | A dedicated VM/host (not the prod box) | `uat` | `uat` | `talentflow_uat_db` | Pre-release testing with real infra (Eureka, Kafka, etc.) |
+| **prod** | `main` | Your existing EC2/OCI instance | `prod` | `production` | `talentflow_db` (unchanged) | Live traffic — **only branch that auto-deploys** |
 
 **Nothing here changes your currently-running prod host unless you opt in.** Every new
 `${VAR:-default}` added to `docker-compose.yml` defaults to the exact value that was already
@@ -82,7 +82,7 @@ real secrets. **These are gitignored; never commit them.**
 
 ```powershell
 # Dev, on your laptop, isolated project name so it won't collide with anything else:
-docker compose --env-file env/dev.env -p jobportal-dev up -d --build
+docker compose --env-file env/dev.env -p talentflow-dev up -d --build
 
 # UAT, on its own host:
 docker compose --env-file env/uat.env up -d --build
@@ -92,7 +92,7 @@ docker compose --env-file env/prod.env up -d --build
 ```
 
 **Important:** every service in `docker-compose.yml` has a fixed `container_name`
-(`auth-service`, `jobportal-postgres`, etc.), so you **cannot run two of these stacks on the
+(`auth-service`, `talentflow-postgres`, etc.), so you **cannot run two of these stacks on the
 same Docker host at once** — that's why UAT needs its own VM/instance, separate from prod.
 This mirrors what you're already doing across the OCI (3-VM) and AWS (single-VM) guides: pick
 a host per environment, not per stack-on-one-host.
@@ -105,7 +105,7 @@ file, nothing changes — same defaults, same file it already uses.
 - **Admin auto-seed**: `docker-compose.yml`'s default (`ADMIN_SEED_ENABLED=true`) is
   unchanged, so your live prod host isn't affected. But `env/prod.env.example` recommends
   setting it to `false` once you've logged in and created/rotated the real admin account —
-  a hardcoded `admin@jobportal.local` / seed password sitting enabled in real prod is worth
+  a hardcoded `admin@talentflow.local` / seed password sitting enabled in real prod is worth
   closing off. This is safe to flip any time: seeding is idempotent (skipped if the account
   already exists), so disabling it won't touch an already-seeded database.
 - **Secrets**: `env/*.env` (real, filled-in files) are gitignored — only the `.example`

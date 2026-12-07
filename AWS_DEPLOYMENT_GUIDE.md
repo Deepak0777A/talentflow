@@ -1,4 +1,4 @@
-# Deploying Job Portal to AWS (Single EC2 Instance) — Full Guide
+# Deploying TalentFlow to AWS (Single EC2 Instance) — Full Guide
 
 A complete, from-zero walkthrough for deploying this project's full stack to a single right-sized AWS EC2
 instance, using the existing `docker-compose.yml` unmodified. Written so someone who has never touched AWS
@@ -129,7 +129,7 @@ layer cache, with room to spare.
 - [ ] Know your local project path: `d:/PRACTICE/New folder` — you'll `scp` `.env` from here. This file
       already has your real secrets in it; nothing further to fill in.
 - [ ] A place to store the `.pem` private key you're about to download — shown/downloadable exactly once.
-- [ ] Confirm the repo is pushed to GitHub and up to date: `origin https://github.com/OmNaphade/job-hunt.git`.
+- [ ] Confirm the repo is pushed to GitHub and up to date: `set the TalentFlow repository URL on your host`.
 - [ ] Pick a region (e.g. `ap-south-1`) — all steps below are region-agnostic otherwise.
 - [ ] **Windows only:** know that your `.pem` file needs its permissions locked down with `icacls` before
       `ssh` will accept it — covered in step 5.3, this trips up most first-time Windows users.
@@ -141,7 +141,7 @@ layer cache, with room to spare.
 ### Step 5.1 — Launch the instance
 
 1. AWS Console → **EC2 → Launch Instance**.
-2. Name it (e.g. `job-portal-prod`).
+2. Name it (e.g. `talentflow-prod`).
 3. **AMI**: search **Ubuntu** → select **Ubuntu Server 24.04 LTS**. If you're going with a `t4g.*` (ARM)
    instance type, make sure the arm64 build is what gets selected — the console usually does this
    automatically once you pick the shape below.
@@ -224,19 +224,19 @@ sudo ufw status           # confirm inactive, or explicitly allow 80/tcp if acti
 
 On the server:
 ```bash
-git clone https://github.com/OmNaphade/job-hunt.git
-cd job-hunt
+git clone "$TALENTFLOW_REPOSITORY_URL" talentflow
+cd talentflow
 ```
 
 From your **local** machine, in a **separate** terminal window (don't close the SSH session) — `.env` is
 gitignored on purpose and must be copied separately:
 ```powershell
-scp -i "C:\path\to\your-key.pem" "d:\PRACTICE\New folder\.env" ubuntu@<INSTANCE_IP>:~/job-hunt/.env
+scp -i "C:\path\to\your-key.pem" "d:\PRACTICE\New folder\.env" ubuntu@<INSTANCE_IP>:~/talentflow/.env
 ```
 
 Confirm it arrived, back in the SSH session, without printing the actual secret values:
 ```bash
-test -f ~/job-hunt/.env && echo "present" && wc -l ~/job-hunt/.env
+test -f ~/talentflow/.env && echo "present" && wc -l ~/talentflow/.env
 ```
 
 ### Step 5.6 — Allow your deployed address through CORS
@@ -249,7 +249,7 @@ worth doing now, before the first launch, rather than discovering it later. `api
 Append your instance's address to it (this adds a new line to `.env`; Docker Compose uses the *last* value
 for a repeated key, so this overrides the default without needing to edit the existing line):
 ```bash
-echo 'CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://<INSTANCE_IP>' >> ~/job-hunt/.env
+echo 'CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://<INSTANCE_IP>' >> ~/talentflow/.env
 ```
 Replace `<INSTANCE_IP>` with your actual Elastic IP from step 5.2. If you later add a domain + HTTPS
 (section 12), add `https://yourdomain.com` here too at that point.
@@ -257,7 +257,7 @@ Replace `<INSTANCE_IP>` with your actual Elastic IP from step 5.2. If you later 
 ### Step 5.7 — Build and launch
 
 ```bash
-cd ~/job-hunt
+cd ~/talentflow
 docker compose up -d --build
 watch docker compose ps
 ```
@@ -281,8 +281,8 @@ Better yet, open `http://<INSTANCE_IP>/` in an actual browser — that's the rea
 On the instance, confirm every container is actually healthy, not just running:
 ```bash
 docker compose ps -a
-docker logs job-service --tail 50    # spot-check one service for startup errors
-docker logs frontend --tail 30       # confirm Caddy started cleanly
+docker compose logs job-service --tail 50    # spot-check one service for startup errors
+docker compose logs frontend --tail 30       # confirm Caddy started cleanly
 ```
 
 To confirm the full auth flow works (not just that the page renders), log in with the seeded admin account —
@@ -325,7 +325,7 @@ See the note in step 5.3 — don't inline `"$env:USERNAME:R"`, use the two-line 
 
 **Login/API calls fail with a browser "Network Error" and a failed CORS preflight in DevTools**
 If you skipped step 5.6, this is `CORS_ALLOWED_ORIGINS` not including your instance's address. Run the
-`echo ... >> ~/job-hunt/.env` command from step 5.6, then `docker compose up -d api-gateway` to pick up the
+`echo ... >> ~/talentflow/.env` command from step 5.6, then `docker compose up -d api-gateway` to pick up the
 new value (env var changes need a container recreate, which `up -d` handles).
 
 **Frontend crashes with "This page hit an unexpected error" / `TypeError: crypto.randomUUID is not a
@@ -358,7 +358,7 @@ docker compose up -d
 The CHECK constraint Hibernate generated on first table creation hasn't widened for newly added `JobSource`
 enum values. Fix directly on the instance:
 ```bash
-docker exec jobportal-postgres psql -U postgres -d jobapp_db -c "
+docker exec talentflow-postgres psql -U postgres -d talentflow_db -c "
 ALTER TABLE jobs DROP CONSTRAINT jobs_source_check;
 ALTER TABLE jobs ADD CONSTRAINT jobs_source_check CHECK (source IN (
   'RECRUITER','ADZUNA','HIMALAYAS','ARBEITNOW',
@@ -452,7 +452,7 @@ What you need to do next depends entirely on what you chose in section 10.2.
    the port 22 rule if different).
 5. SSH in and confirm the stack came back up on its own:
    ```bash
-   cd ~/job-hunt
+   cd ~/talentflow
    docker compose ps
    ```
    `restart: unless-stopped` plus Docker starting on boot means everything should already be `Up` without
@@ -475,8 +475,8 @@ What you need to do next depends entirely on what you chose in section 10.2.
 7. **Update `CORS_ALLOWED_ORIGINS`** on the server to include the new IP (old entries can stay, they're
    harmless, or you can drop the previous IP if you want a clean list):
    ```bash
-   echo 'CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://<NEW_INSTANCE_IP>' >> ~/job-hunt/.env
-   cd ~/job-hunt
+   echo 'CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://<NEW_INSTANCE_IP>' >> ~/talentflow/.env
+   cd ~/talentflow
    docker compose up -d api-gateway
    ```
 8. Confirm everything else is already running (no rebuild needed, only the IP and CORS config changed):

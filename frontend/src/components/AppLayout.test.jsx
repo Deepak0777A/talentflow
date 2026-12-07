@@ -33,7 +33,7 @@ describe('AppLayout', () => {
     window.localStorage.clear()
     useAuth.mockReturnValue({
       isAuthenticated: true,
-      user: { email: 'admin@jobportal.local', role: 'ADMIN' },
+      user: { email: 'admin@talentflow.local', role: 'ADMIN' },
       logout: vi.fn().mockResolvedValue(undefined),
     })
   })
@@ -63,7 +63,7 @@ describe('AppLayout', () => {
 
     await user.click(screen.getByLabelText('Open account menu'))
 
-    expect(screen.getByText('admin@jobportal.local')).toBeInTheDocument()
+    expect(screen.getByText('admin@talentflow.local')).toBeInTheDocument()
     expect(screen.getByText('View profile')).toBeInTheDocument()
     expect(screen.getByText('Account settings')).toBeInTheDocument()
     expect(screen.getByText('Logout')).toBeInTheDocument()
@@ -85,7 +85,7 @@ describe('AppLayout', () => {
     const logout = vi.fn().mockResolvedValue(undefined)
     useAuth.mockReturnValue({
       isAuthenticated: true,
-      user: { email: 'admin@jobportal.local', role: 'ADMIN' },
+      user: { email: 'admin@talentflow.local', role: 'ADMIN' },
       logout,
     })
     renderLayout()

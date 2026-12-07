@@ -50,3 +50,8 @@ The recovery gateway check passed registration, sign-in, one-use password recove
 - Updated the README and API documentation to distinguish inherited functionality, recovered changes, and the latest additions.
 
 These additions have static verification only. Interview scheduling, offers, email verification, persisted résumé profiles, company-wide analytics, real notification dispatch preferences, transactional outbox, Kafka deduplication, and full database separation are still pending.
+
+
+## TalentFlow identity and namespace
+
+Java source and test packages use com.talentflow. Maven coordinates, Spring application IDs, Config Server resource names, local container names, CI image labels, Swagger titles, and frontend branding use TalentFlow. The database defaults apply to fresh installations and connection overrides remain available for existing data. This revision received static checks only.

@@ -11,7 +11,7 @@ export const options = {
 }
 
 const BASE = __ENV.BASE_URL || 'http://localhost:8080'
-const EMAIL = __ENV.USER_EMAIL || 'candidate@jobportal.local'
+const EMAIL = __ENV.USER_EMAIL || 'candidate@talentflow.local'
 const PASSWORD = __ENV.USER_PASSWORD || 'Pass123!'
 
 function notificationsReadScenario() {

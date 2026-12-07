@@ -1,10 +1,8 @@
 # TalentFlow
 
-TalentFlow is a Java recruitment platform for candidates, recruiters, and platform administrators. Candidates can discover jobs, apply, and follow their applications. Recruiters can manage their own company's openings, move applicants through the hiring pipeline, and view per-job recruitment reports.
+TalentFlow is a Java recruitment workspace. Candidates discover openings, review résumés, and track applications. Recruiters manage their company's jobs, move applicants through hiring stages, and export recruitment reports. Platform administrators manage users and monitor service health.
 
 ## Architecture
-
-Java 21, Spring Boot, Spring Cloud Gateway, Eureka, Spring Config, Spring Security with JWT, PostgreSQL, Flyway, Kafka, Redis, React, and Vite. Spring AI uses the Gemini Developer API for generation and embeddings.
 
 ```mermaid
 flowchart LR
@@ -17,37 +15,35 @@ flowchart LR
     Gateway --> Notifications
     Applications --> Jobs
     Jobs --> Company
-    Jobs --> Gemini
-    Jobs --> Vector[(PostgreSQL with pgvector)]
     Applications --> Kafka
     Kafka --> Notifications
+    Jobs --> Gemini
+    Jobs --> Vector[(PostgreSQL + pgvector)]
 ```
 
-Each business service owns its tables. Local defaults share a PostgreSQL database, and Compose supports separate datasource settings per service. The application, notification preferences, and optional vector schemas have independent Flyway histories. Application status events use the existing Kafka topic to create in-app notifications. [Database and migrations](docs/DATABASE.md) · [Event delivery](docs/EVENTS.md)
+The backend uses Java 21, Spring Boot, Spring Cloud Gateway, Spring Security, Eureka, and Config Server. React and Vite provide the web client. Maven modules use `com.talentflow:talentflow-<service>` coordinates. PostgreSQL owns persisted records, Redis backs selected caches, and Kafka carries application-status events to the inbox.
 
-## Functionality
+## Business workflows
 
-| Inherited from Job Portal | Added in TalentFlow |
+| Role | Implementation |
 | --- | --- |
-| React candidate and recruiter journeys, job search and imports, basic applications, in-app notifications, and service monitoring | Company ownership and recruitment authorization, private profile and résumé access, rotating refresh tokens, and SMTP password recovery |
-| Gateway, discovery, configuration, and service modules | Job deadlines, application eligibility checks, stage history, duplicate protection, and optimistic locking |
-| Kafka application-status notifications | Per-account job-alert visibility, plus recruiter hiring funnels, time-to-hire metrics, date filters, and CSV export |
-| PostgreSQL job listings and keyword search | Editable AI job drafts, consent-based résumé analysis, explainable job matching, semantic search, interview practice, and a career assistant grounded in open jobs |
+| Candidate | Search and bookmark jobs, apply to an eligible listing, upload a private résumé, track stage history, and manage inbox visibility. |
+| Recruiter | Manage jobs within the owning company, review applicants, move supported stages, and export date-filtered funnel metrics and time-to-hire reports. |
+| Platform administrator | Manage accounts, assign company ownership, and inspect health and service metrics. |
 
-AI generation is optional. Keyword search and skill matching remain available with Gemini disabled. Résumé analysis sends reviewed text only after candidate consent. [AI architecture](docs/AI_ARCHITECTURE.md) · [API reference](docs/API.md)
+The inherited application supplied the service topology, listings, application submission, and basic notifications. TalentFlow adds backend ownership checks, hashed rotating refresh tokens, one-use password recovery, application eligibility, stage history, concurrency protection, recruiter analytics, account-scoped inbox preferences, and Gemini workflows.
 
-## Local setup
+## AI and data
 
-1. Use JDK 21, Maven, Node.js, and PostgreSQL. Open the root Maven project in IntelliJ and use the dev profile. Start the gateway and the business services for the workflow you are using.
-2. Configure `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, and a shared backend `JWT_SECRET`. Use the matching service URLs and Kafka/Redis settings if those integrations are enabled.
-3. In `frontend`, run `npm ci` and `npm run dev`. Set `VITE_API_BASE_URL` to your API gateway, normally `http://localhost:8080`.
-4. For optional generation, configure `GEMINI_API_KEY` and `SPRING_AI_MODEL_CHAT=google-genai` on the Job Service. Set `GEMINI_CHAT_MODEL` or `GEMINI_EMBEDDING_MODEL` to override the defaults. Enable `TALENTFLOW_VECTOR_ENABLED` once pgvector is available in the Job database. Configure the Auth Service SMTP environment for password recovery.
+Spring AI uses Gemini for editable job drafts, consent-based résumé analysis, career guidance grounded in open listings, and interview practice. Gemini embeddings power the optional pgvector index. Keyword search and exact skill matching remain available when AI is disabled. Set `GEMINI_API_KEY` and `SPRING_AI_MODEL_CHAT=google-genai` on the Job Service to enable generation. [AI design](docs/AI_ARCHITECTURE.md)
 
-[Startup guide](STARTUP.md) · [Environment template](.env.example) · [Deployment settings](docs/DEPLOYMENT.md)
+The default database for fresh installations is `talentflow_db`. Compose supports service-specific datasource overrides. Application history, notification preferences, and the optional vector index use separate Flyway histories. [Data ownership and existing installations](docs/DATABASE.md) · [Kafka event delivery](docs/EVENTS.md)
 
-## Verification and limitations
+## Development
 
-The recovered snapshot passed backend, frontend, browser, and local gateway checks before the portfolio changes. The new analytics and preference workflows received static checks only. Live Gemini, pgvector, external SMTP, and end-to-end deployment of this revision still require verification. Interview scheduling, offer workflows, and durable Kafka delivery remain open. [Progress](docs/PROGRESS.md)
+Use JDK 21, Maven, PostgreSQL, and Node.js. Open the root Maven project in IntelliJ and use the `dev` profile. Run `npm ci` and `npm run dev` in `frontend`. Configure backend `SPRING_DATASOURCE_*` variables and a shared `JWT_SECRET`. Set `VITE_API_BASE_URL` to the gateway URL for direct local development.
+
+[Local startup](STARTUP.md) · [Environment template](.env.example) · [API overview](API_DOCS.md) · [Progress and verification](docs/PROGRESS.md)
 
 ## Attribution and license
 

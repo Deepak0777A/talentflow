@@ -31,7 +31,7 @@ Both scripts are **Bash scripts designed for GitHub Actions** (Linux runners). T
 4. **Uncomment the `REAL DEPLOYMENT` block** in:
    - `scripts/deploy-uat.sh`
    - `scripts/deploy-production.sh`
-5. **Adjust** the deploy directory (`/app/job-portal`) and commands to match
+5. **Adjust** the deploy directory (`/app/talentflow`) and commands to match
    your infrastructure.
 6. **Push** to `uat` (UAT) or `main` (production) to trigger it. (`develop` is the dev-tier
    branch — it builds and tests but never deploys; see `ENVIRONMENTS.md`.)
@@ -44,7 +44,7 @@ Both scripts require these environment variables:
 
 ```
 DEPLOY_KEY       → SSH private key (for authentication)
-DEPLOY_HOST      → Server hostname/IP (e.g., UAT.job-portal.com)
+DEPLOY_HOST      → Server hostname/IP (e.g., uat.talentflow.example.com)
 DEPLOY_USER      → SSH username (e.g., deploy)
 DOCKER_USERNAME  → Docker registry username (e.g., github.actor)
 DOCKER_PASSWORD  → Docker registry password (e.g., GitHub token)
@@ -109,7 +109,7 @@ If you have Linux/WSL/Bash available:
 ```bash
 # Set environment variables
 export DEPLOY_KEY="$(cat ~/.ssh/your_key)"
-export DEPLOY_HOST="UAT.job-portal.com"
+export DEPLOY_HOST="uat.talentflow.example.com"
 export DEPLOY_USER="deploy"
 export DOCKER_USERNAME="your-github-username"
 export DOCKER_PASSWORD="your-github-token"
@@ -142,7 +142,7 @@ Your UAT and production servers must have:
 
 3. **Directory Structure**
    ```
-   /app/job-portal/
+   /app/talentflow/
    ├── docker-compose.yml
    ├── .env
    └── services/...
@@ -173,15 +173,15 @@ echo "ssh-rsa AAAA... your-key" | sudo tee /home/deploy/.ssh/authorized_keys
 sudo usermod -aG docker deploy
 
 # 4. Create deployment directory
-sudo mkdir -p /app/job-portal
-sudo chown -R deploy:deploy /app/job-portal
+sudo mkdir -p /app/talentflow
+sudo chown -R deploy:deploy /app/talentflow
 
 # 5. Copy docker-compose.yml and .env
-sudo -u deploy cp docker-compose.yml /app/job-portal/
-sudo -u deploy cp .env /app/job-portal/
+sudo -u deploy cp docker-compose.yml /app/talentflow/
+sudo -u deploy cp .env /app/talentflow/
 
 # 6. Test Docker Compose
-sudo -u deploy docker-compose -f /app/job-portal/docker-compose.yml pull
+sudo -u deploy docker-compose -f /app/talentflow/docker-compose.yml pull
 ```
 
 ---
@@ -214,7 +214,7 @@ cat deployment_key
 
 ### Script fails: "Permission denied (publickey)"
 **Cause:** SSH key not authorized on server
-**Fix:** 
+**Fix:**
 ```bash
 # On your server:
 cat ~/.ssh/authorized_keys  # Should contain your public key
@@ -227,7 +227,7 @@ ssh -i your_key deploy@server "echo OK"  # Test SSH
 
 ### Script fails: "docker-compose.yml: No such file"
 **Cause:** Directory structure mismatch
-**Fix:** Ensure `/app/job-portal/docker-compose.yml` exists on server
+**Fix:** Ensure `/app/talentflow/docker-compose.yml` exists on server
 
 ### Script times out waiting for health check
 **Cause:** Services taking too long to start
@@ -242,17 +242,17 @@ If SSH deployment doesn't work for you, consider:
 ### 1. **Kubernetes Deployment**
 Replace deployment script with:
 ```bash
-kubectl set image deployment/job-portal \
-  api=ghcr.io/omnaphade/job-portal-api:$SHA \
+kubectl set image deployment/talentflow \
+  api=ghcr.io/<owner>/<repository>-talentflow-api-gateway:$SHA \
   --namespace=production
 
-kubectl rollout status deployment/job-portal -n production
+kubectl rollout status deployment/talentflow -n production
 ```
 
 ### 2. **AWS CodeDeploy**
 ```bash
 aws deploy create-deployment \
-  --application-name job-portal \
+  --application-name talentflow \
   --deployment-group-name production \
   --s3-location s3://bucket/artifacts.zip
 ```
@@ -301,13 +301,13 @@ https://github.com/OmNaphade/job-portal/actions
 # Find the workflow run → Click deploy-production job
 
 # SSH logs on server
-ssh deploy@prod-server 'docker logs api-gateway -f'
+ssh deploy@prod-server 'docker compose logs api-gateway -f'
 ```
 
 ### Verify deployment
 ```bash
 # Health check
-curl https://job-portal.com/actuator/health
+curl https://talentflow.example.com/actuator/health
 
 # Check running services
 docker ps

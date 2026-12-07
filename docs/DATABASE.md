@@ -1,6 +1,6 @@
 # Database ownership and migration
 
-The inherited deployment defaults point all six business services at one `jobapp_db`. Each service owns the tables indicated below. `init-db.sql` creates separate logical databases, while the existing datasource configuration determines where services actually connect.
+The inherited deployment defaults point all six business services at one `talentflow_db`. Each service owns the tables indicated below. `init-db.sql` creates separate logical databases, while the existing datasource configuration determines where services actually connect.
 
 ```mermaid
 erDiagram
@@ -31,3 +31,8 @@ erDiagram
 
 
 Notification migration V1 creates notification_preferences with one row per user ID. The table uses the service's own Flyway history and preserves existing notification records. Recruitment analytics reads applications and their stage history and adds no tables.
+
+
+## Existing databases after the rebrand
+
+The new names apply to fresh installations. Keep any existing database in place and set each service's SPRING_DATASOURCE_URL to it. Existing installations that use jobapp_db can set POSTGRES_DB=jobapp_db in Compose and retain their existing Compose project name so the same volume is selected. Set the per-service database variables to the original database names where those services already have separate databases. PostgreSQL initialization scripts run only when the data volume is initialized.

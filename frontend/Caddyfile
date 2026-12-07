@@ -6,7 +6,7 @@
 	#
 	# CORE_UPSTREAM defaults to the single-host Docker-network alias so local/dev
 	# docker-compose still works unmodified; the 3-VM OCI deployment overrides it
-	# via docker-compose.edge.yml to job-portal-core's VCN-internal DNS name.
+	# via docker-compose.edge.yml to talentflow-core's VCN-internal DNS name.
 	handle /api/* {
 		reverse_proxy {$CORE_UPSTREAM:api-gateway:8080}
 	}

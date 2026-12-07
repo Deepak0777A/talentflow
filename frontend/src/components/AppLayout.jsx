@@ -31,11 +31,7 @@ function getInitialTheme() {
 }
 
 function LogoMark() {
-  return (
-    <span className="brand-mark shrink-0" aria-hidden="true">
-      TF
-    </span>
-  )
+  return <img className="size-9 shrink-0" src={import.meta.env.BASE_URL + 'talentflow-mark.svg'} width="36" height="36" alt="" />
 }
 
 function SunIcon() {

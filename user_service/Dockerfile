@@ -4,7 +4,7 @@ COPY . .
 RUN --mount=type=cache,target=/root/.m2,sharing=locked \
     mvn -f user_service/pom.xml -DskipTests -Dmaven.wagon.http.retryHandler.count=3 \
     --no-transfer-progress package org.springframework.boot:spring-boot-maven-plugin:repackage
-RUN JAR_PATH=$(find user_service/target -maxdepth 1 -name "*.jar" ! -name "*.jar.original" | head -n 1) && cp "$JAR_PATH" /workspace/app.jar
+RUN JAR_PATH=$(find user_service/target -maxdepth 1 -name "talentflow-user-service-*.jar" ! -name "*.jar.original" | head -n 1) && cp "$JAR_PATH" /workspace/app.jar
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

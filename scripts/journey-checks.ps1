@@ -4,7 +4,7 @@ param(
     [string]$CandidatePassword = 'Pass123!',
     [string]$EmployerEmail = '',
     [string]$EmployerPassword = 'Pass123!',
-    [string]$AdminEmail = 'admin@jobportal.local',
+    [string]$AdminEmail = 'admin@talentflow.local',
     [string]$AdminPassword = 'Pass123!'
 )
 
@@ -104,10 +104,10 @@ Write-Host 'Running journey checks...' -ForegroundColor Cyan
 
 $suffix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 if ([string]::IsNullOrWhiteSpace($CandidateEmail)) {
-    $CandidateEmail = "candidate.$suffix@jobportal.local"
+    $CandidateEmail = "candidate.$suffix@talentflow.local"
 }
 if ([string]::IsNullOrWhiteSpace($EmployerEmail)) {
-    $EmployerEmail = "recruiter.$suffix@jobportal.local"
+    $EmployerEmail = "recruiter.$suffix@talentflow.local"
 }
 
 Register-IfNeeded -Email $CandidateEmail -Password $CandidatePassword -Role 'JOB_SEEKER' -FirstName 'Journey' -LastName 'Candidate'

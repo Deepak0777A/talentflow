@@ -4,12 +4,12 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.omnaphade</groupId>
-    <artifactId>job-portal-parent</artifactId>
+    <groupId>com.talentflow</groupId>
+    <artifactId>talentflow-parent</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>job-portal-parent</name>
-    <description>Parent BOM and plugin baseline for Job Portal services</description>
+    <name>talentflow-parent</name>
+    <description>Parent BOM and plugin baseline for TalentFlow services</description>
 
     <modules>
         <module>api_gateway</module>

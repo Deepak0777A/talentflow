@@ -86,17 +86,6 @@
 
 @layer components {
   .app-header { background: var(--surface); border-block-end: 1px solid var(--stroke); }
-  .brand-mark {
-    display: grid;
-    width: 2.25rem;
-    height: 2.25rem;
-    place-items: center;
-    border-radius: 0.65rem;
-    background: var(--accent);
-    color: var(--button-text);
-    font-size: 0.8rem;
-    font-weight: 800;
-  }
   .nav-link {
     display: block;
     border-radius: 0.5rem;

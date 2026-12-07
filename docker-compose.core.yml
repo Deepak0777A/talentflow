@@ -3,12 +3,12 @@ services:
   postgres:
     restart: unless-stopped
     image: postgres:16-alpine
-    container_name: jobportal-postgres
+    container_name: talentflow-postgres
     mem_limit: 512m
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: manager
-      POSTGRES_DB: jobapp_db
+      POSTGRES_DB: ${POSTGRES_DB:-talentflow_db}
     ports:
       - "5432:5432"
     volumes:
@@ -23,7 +23,7 @@ services:
   zookeeper:
     restart: unless-stopped
     image: confluentinc/cp-zookeeper:7.6.0
-    container_name: jobportal-zookeeper
+    container_name: talentflow-zookeeper
     mem_limit: 256m
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
@@ -34,7 +34,7 @@ services:
   kafka:
     restart: unless-stopped
     image: confluentinc/cp-kafka:7.6.0
-    container_name: jobportal-kafka
+    container_name: talentflow-kafka
     mem_limit: 512m
     depends_on:
       - zookeeper
@@ -55,7 +55,7 @@ services:
   zipkin:
     restart: unless-stopped
     image: openzipkin/zipkin:latest
-    container_name: jobportal-zipkin
+    container_name: talentflow-zipkin
     mem_limit: 320m
     ports:
       - "9411:9411"
@@ -68,7 +68,7 @@ services:
   redis:
     restart: unless-stopped
     image: redis:7-alpine
-    container_name: jobportal-redis
+    container_name: talentflow-redis
     mem_limit: 256m
     ports:
       - "6379:6379"
@@ -83,7 +83,8 @@ services:
     build:
       context: .
       dockerfile: service_registry/Dockerfile
-    container_name: service-registry
+    image: talentflow/service-registry:local
+    container_name: talentflow-service-registry
     mem_limit: 384m
     ports:
       - "8761:8761"
@@ -101,7 +102,8 @@ services:
     build:
       context: .
       dockerfile: config_server/Dockerfile
-    container_name: config-server
+    image: talentflow/config-server:local
+    container_name: talentflow-config-server
     mem_limit: 384m
     ports:
       - "8888:8888"
@@ -122,7 +124,8 @@ services:
     build:
       context: .
       dockerfile: api_gateway/Dockerfile
-    container_name: api-gateway
+    image: talentflow/api-gateway:local
+    container_name: talentflow-api-gateway
     mem_limit: 448m
     ports:
       - "8080:8080"
@@ -156,7 +159,8 @@ services:
     build:
       context: .
       dockerfile: auth_service/Dockerfile
-    container_name: auth-service
+    image: talentflow/auth-service:local
+    container_name: talentflow-auth-service
     mem_limit: 704m
     ports:
       - "8081:8081"
@@ -170,7 +174,7 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${AUTH_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${AUTH_DB_NAME:-${POSTGRES_DB:-talentflow_db}}
       - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER:-postgres}
       - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD:-manager}
       - SERVICES_USER_SERVICE_URL=http://user-service:8082/api/users
@@ -182,7 +186,7 @@ services:
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
       - ADMIN_SEED_ENABLED=true
-      - ADMIN_SEED_EMAIL=admin@jobportal.local
+      - ADMIN_SEED_EMAIL=admin@talentflow.local
       - ADMIN_SEED_PASSWORD=Pass123!
       - SPRING_CLOUD_VAULT_ENABLED=false
       - SPRING_CLOUD_VAULT_FAIL_FAST=false
@@ -193,7 +197,8 @@ services:
     build:
       context: .
       dockerfile: user_service/Dockerfile
-    container_name: user-service
+    image: talentflow/user-service:local
+    container_name: talentflow-user-service
     mem_limit: 704m
     ports:
       - "8082:8082"
@@ -207,7 +212,7 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${USER_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${USER_DB_NAME:-${POSTGRES_DB:-talentflow_db}}
       - SPRING_DATASOURCE_USERNAME=${USER_DB_USER:-postgres}
       - SPRING_DATASOURCE_PASSWORD=${USER_DB_PASSWORD:-manager}
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
@@ -225,7 +230,8 @@ services:
     build:
       context: .
       dockerfile: job_service/Dockerfile
-    container_name: job-service
+    image: talentflow/job-service:local
+    container_name: talentflow-job-service
     mem_limit: 768m
     ports:
       - "8083:8083"
@@ -241,7 +247,7 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${JOB_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${JOB_DB_NAME:-${POSTGRES_DB:-talentflow_db}}
       - SPRING_DATASOURCE_USERNAME=${JOB_DB_USER:-postgres}
       - SPRING_DATASOURCE_PASSWORD=${JOB_DB_PASSWORD:-manager}
       - SERVICES_COMPANY_URL=http://company-service:8084
@@ -268,7 +274,8 @@ services:
     build:
       context: .
       dockerfile: company_service/Dockerfile
-    container_name: company-service
+    image: talentflow/company-service:local
+    container_name: talentflow-company-service
     mem_limit: 640m
     ports:
       - "8084:8084"
@@ -282,7 +289,7 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${COMPANY_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${COMPANY_DB_NAME:-${POSTGRES_DB:-talentflow_db}}
       - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER:-postgres}
       - SPRING_DATASOURCE_PASSWORD=${COMPANY_DB_PASSWORD:-manager}
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
@@ -297,7 +304,8 @@ services:
     build:
       context: .
       dockerfile: application_service/Dockerfile
-    container_name: application-service
+    image: talentflow/application-service:local
+    container_name: talentflow-application-service
     mem_limit: 640m
     ports:
       - "8085:8085"
@@ -311,7 +319,7 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${APPLICATION_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${APPLICATION_DB_NAME:-${POSTGRES_DB:-talentflow_db}}
       - SPRING_DATASOURCE_USERNAME=${APPLICATION_DB_USER:-postgres}
       - SPRING_DATASOURCE_PASSWORD=${APPLICATION_DB_PASSWORD:-manager}
       - SERVICES_JOB_URL=http://job-service:8083
@@ -329,7 +337,8 @@ services:
     build:
       context: .
       dockerfile: notification_service/Dockerfile
-    container_name: notification-service
+    image: talentflow/notification-service:local
+    container_name: talentflow-notification-service
     mem_limit: 640m
     ports:
       - "8086:8086"
@@ -343,11 +352,11 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${NOTIFICATION_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${NOTIFICATION_DB_NAME:-${POSTGRES_DB:-talentflow_db}}
       - SPRING_DATASOURCE_USERNAME=${NOTIFICATION_DB_USER:-postgres}
       - SPRING_DATASOURCE_PASSWORD=${NOTIFICATION_DB_PASSWORD:-manager}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - MAIL_USERNAME=${MAIL_USERNAME:-noreply@jobportal.com}
+      - MAIL_USERNAME=${MAIL_USERNAME:-noreply@talentflow.local}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
       - SPRING_CLOUD_VAULT_ENABLED=false

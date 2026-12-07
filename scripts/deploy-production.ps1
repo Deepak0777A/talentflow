@@ -15,7 +15,7 @@ Write-Host "🚀 Starting production deployment..." -ForegroundColor Cyan
 # Validate environment variables
 if (-not $DeployKey -or -not $DeployHost -or -not $DeployUser) {
     Write-Host "❌ Missing required environment variables:" -ForegroundColor Red
-    Write-Host "   DEPLOY_KEY: $(if($DeployKey) {'✓'} else {'✗'})" 
+    Write-Host "   DEPLOY_KEY: $(if($DeployKey) {'✓'} else {'✗'})"
     Write-Host "   DEPLOY_HOST: $(if($DeployHost) {'✓'} else {'✗'})"
     Write-Host "   DEPLOY_USER: $(if($DeployUser) {'✓'} else {'✗'})"
     exit 1
@@ -36,7 +36,7 @@ $deployScript = @"
 set -e
 
 echo "📦 Pulling latest images..."
-cd /app/job-portal
+cd /app/talentflow
 
 # Pull latest images from registry
 docker login -u `$DOCKER_USERNAME -p `$DOCKER_PASSWORD ghcr.io

@@ -9,11 +9,11 @@ BEGIN;
 -- =========================
 INSERT INTO users (id, email, password_hash, role, status, created_at, updated_at)
 VALUES
-  (9101, 'admin.ops@jobportal.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'ADMIN', 'ACTIVE', NOW() - INTERVAL '90 days', NOW() - INTERVAL '1 day'),
-  (9102, 'recruiter.ananya@jobportal.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'RECRUITER', 'ACTIVE', NOW() - INTERVAL '70 days', NOW() - INTERVAL '2 days'),
-  (9103, 'recruiter.vikram@jobportal.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'RECRUITER', 'ACTIVE', NOW() - INTERVAL '65 days', NOW() - INTERVAL '2 days'),
-  (9104, 'candidate.neha@jobportal.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'JOB_SEEKER', 'ACTIVE', NOW() - INTERVAL '45 days', NOW() - INTERVAL '1 day'),
-  (9105, 'candidate.arjun@jobportal.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'JOB_SEEKER', 'ACTIVE', NOW() - INTERVAL '40 days', NOW() - INTERVAL '1 day')
+  (9101, 'admin.ops@talentflow.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'ADMIN', 'ACTIVE', NOW() - INTERVAL '90 days', NOW() - INTERVAL '1 day'),
+  (9102, 'recruiter.ananya@talentflow.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'RECRUITER', 'ACTIVE', NOW() - INTERVAL '70 days', NOW() - INTERVAL '2 days'),
+  (9103, 'recruiter.vikram@talentflow.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'RECRUITER', 'ACTIVE', NOW() - INTERVAL '65 days', NOW() - INTERVAL '2 days'),
+  (9104, 'candidate.neha@talentflow.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'JOB_SEEKER', 'ACTIVE', NOW() - INTERVAL '45 days', NOW() - INTERVAL '1 day'),
+  (9105, 'candidate.arjun@talentflow.local', '$2a$10$4VLWWVMvdMEMV4.weFv61uJsE0RCN.Tro0VLLez/GYLVwFGPy5Zx.', 'JOB_SEEKER', 'ACTIVE', NOW() - INTERVAL '40 days', NOW() - INTERVAL '1 day')
 ON CONFLICT (id) DO UPDATE
 SET email = EXCLUDED.email,
     password_hash = EXCLUDED.password_hash,

@@ -1,4 +1,4 @@
-name: CI/CD — Job Portal
+name: CI/CD — TalentFlow
 
 on:
   push:
@@ -66,7 +66,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: manager
-          POSTGRES_DB: jobapp_db
+          POSTGRES_DB: talentflow_db
         ports:
           - 5432:5432
         options: >-
@@ -104,7 +104,7 @@ jobs:
         working-directory: ./${{ matrix.service }}
         env:
           JWT_SECRET: test-secret-key-for-ci-pipeline-only-32c
-          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/jobapp_db
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/talentflow_db
           SPRING_DATASOURCE_USERNAME: postgres
           SPRING_DATASOURCE_PASSWORD: manager
           SPRING_CLOUD_VAULT_ENABLED: false
@@ -184,23 +184,23 @@ jobs:
       matrix:
         include:
           - service: auth_service
-            image_name: auth-service
+            image_name: talentflow-auth-service
           - service: user_service
-            image_name: user-service
+            image_name: talentflow-user-service
           - service: job_service
-            image_name: job-service
+            image_name: talentflow-job-service
           - service: company_service
-            image_name: company-service
+            image_name: talentflow-company-service
           - service: application_service
-            image_name: application-service
+            image_name: talentflow-application-service
           - service: notification_service
-            image_name: notification-service
+            image_name: talentflow-notification-service
           - service: service_registry
-            image_name: service-registry
+            image_name: talentflow-service-registry
           - service: config_server
-            image_name: config-server
+            image_name: talentflow-config-server
           - service: api_gateway
-            image_name: api-gateway
+            image_name: talentflow-api-gateway
 
     steps:
       - name: Checkout code
@@ -381,7 +381,7 @@ jobs:
     if: (github.ref == 'refs/heads/uat' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
     environment:
       name: uat
-      url: https://uat.job-portal.example.com
+      url: https://uat.talentflow.example.com
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -404,7 +404,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     environment:
       name: production
-      url: https://job-portal.example.com
+      url: https://talentflow.example.com
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

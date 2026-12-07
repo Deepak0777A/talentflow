@@ -1,7 +1,7 @@
 param(
     [string]$DbHost = 'localhost',
     [int]$DbPort = 5432,
-    [string]$DbName = 'jobapp_db',
+    [string]$DbName = 'talentflow_db',
     [string]$DbUser = 'postgres'
 )
 

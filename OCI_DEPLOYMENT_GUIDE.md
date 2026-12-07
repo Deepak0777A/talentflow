@@ -1,4 +1,4 @@
-# Deploying Job Portal to Oracle Cloud (Always Free) — Full Guide
+# Deploying TalentFlow to Oracle Cloud (Always Free) — Full Guide
 
 A complete, from-zero walkthrough for deploying this project's stack to Oracle Cloud Infrastructure (OCI)
 across **three genuinely free VMs** instead of one — spreading the app across both of OCI's separate
@@ -71,7 +71,7 @@ extra concepts this 3-VM layout introduces beyond a single-instance deployment.
 - **Public IP** — the address the outside world uses to reach an instance. Only the public-subnet instance
   gets one; the private-subnet instances have none at all.
 - **VCN-internal DNS** — instances in the same VCN can resolve each other by display name
-  (`job-portal-core.<subnet>.<vcn>.oraclevcn.com`) without needing a hardcoded private IP, as long as "Use
+  (`talentflow-core.<subnet>.<vcn>.oraclevcn.com`) without needing a hardcoded private IP, as long as "Use
   DNS hostnames in this VCN" is enabled (on by default when you use the VCN wizard in step 5.1).
 - **Security List (or NSG)** — OCI's cloud-level firewall, one per subnet. Even with a public IP, traffic
   to a port is blocked unless a rule explicitly allows it. With two subnets, you now configure **two
@@ -85,10 +85,10 @@ extra concepts this 3-VM layout introduces beyond a single-instance deployment.
   private key is generated once and shown once — lose it and you lose access permanently (short of
   console-based recovery workarounds). This guide reuses **one** keypair across all three instances for
   simplicity.
-- **SSH jump host (`ProxyJump`)** — since `job-portal-core` and `job-portal-aux` have no public IP, you
+- **SSH jump host (`ProxyJump`)** — since `talentflow-core` and `talentflow-aux` have no public IP, you
   can't SSH into them directly from your laptop. You SSH into the public instance first, and it forwards
   the connection onward — one command, no extra OCI service required (see step 5.3).
-- **Boot volume** — an instance's disk (block storage). Default size (~50 GB) is fine for `job-portal-core`;
+- **Boot volume** — an instance's disk (block storage). Default size (~50 GB) is fine for `talentflow-core`;
   the two AMD instances can use a smaller custom size since they run one lightweight container each. All
   volumes across all three instances must stay under the shared 200 GB Always Free cap (see section 1).
 
@@ -104,7 +104,7 @@ This is a **15-container** stack (`docker-compose.yml`, now split into `docker-c
 `docker-compose.edge.yml`): 7 Spring Boot services, Kafka, Zookeeper, Postgres, Redis, Zipkin, Eureka
 (`service-registry`), `config-server`, and a `frontend` service (React app built and served by Caddy).
 
-### `job-portal-core` (ARM, `VM.Standard.A1.Flex`, 2 OCPU / 12 GB, **private subnet**)
+### `talentflow-core` (ARM, `VM.Standard.A1.Flex`, 2 OCPU / 12 GB, **private subnet**)
 
 Everything except `frontend`: Postgres, Redis, Zookeeper, Kafka, Zipkin, `service-registry`,
 `config-server`, `api-gateway`, and all 6 domain services (auth/user/job/company/application/notification).
@@ -124,7 +124,7 @@ Everything except `frontend`: Postgres, Redis, Zookeeper, Kafka, Zipkin, `servic
 - **`git`**, and a way to get your `.env` file onto the box (it's gitignored on purpose — copy it
   separately via `scp` through the SSH jump host, see step 5.5).
 
-### `job-portal-edge` (AMD, `VM.Standard.E2.1.Micro`, 1/8 OCPU / 1 GB, **public subnet**)
+### `talentflow-edge` (AMD, `VM.Standard.E2.1.Micro`, 1/8 OCPU / 1 GB, **public subnet**)
 
 Just `frontend` (Caddy serving the built React app).
 
@@ -132,16 +132,16 @@ Just `frontend` (Caddy serving the built React app).
   256m, comfortably inside 1GB with OS overhead included.
 - **One open inbound port: 80** (add 443 later if you set up a domain + HTTPS, see section 10). This is
   now the **only** publicly reachable host in the whole deployment. Caddy serves the built React app *and*
-  reverse-proxies `/api/*` to `job-portal-core`'s internal DNS name (`CORE_UPSTREAM` in
+  reverse-proxies `/api/*` to `talentflow-core`'s internal DNS name (`CORE_UPSTREAM` in
   `docker-compose.edge.yml`) — the browser only ever talks to this one origin, so there's no cross-origin
   request for CORS to apply to.
 - 1/8 OCPU is heavily oversubscribed/burstable — fine for a static file server + reverse proxy, not
   something you'd run a JVM process on.
 
-### `job-portal-aux` (AMD, `VM.Standard.E2.1.Micro`, 1/8 OCPU / 1 GB, **private subnet**, optional)
+### `talentflow-aux` (AMD, `VM.Standard.E2.1.Micro`, 1/8 OCPU / 1 GB, **private subnet**, optional)
 
 Not required. A second free AMD instance you can leave unprovisioned, or use later for something genuinely
-lightweight and standalone (this guide doesn't assign it a role — Zipkin already runs on `job-portal-core`
+lightweight and standalone (this guide doesn't assign it a role — Zipkin already runs on `talentflow-core`
 since it's part of the core stack's tracing, and 1GB isn't enough headroom to be worth relocating it just
 for the sake of using this instance).
 
@@ -154,12 +154,12 @@ Before you start the OCI console flow, have these ready:
 - [ ] An OCI account with compute quota for one Ampere A1 instance and two AMD Micro instances (you
       already have this under Always Free).
 - [ ] Know your local project path: `d:/PRACTICE/New folder` — you'll `scp` `.env` from here, through the
-      jump host, to `job-portal-core`.
+      jump host, to `talentflow-core`.
 - [ ] A place to safely store the SSH private key you're about to download (e.g.
-      `~/.ssh/oci_job_portal.key` or your Windows equivalent) — it is shown/downloadable exactly once.
+      `~/.ssh/oci_talentflow.key` or your Windows equivalent) — it is shown/downloadable exactly once.
       This guide reuses one keypair for all three instances.
-- [ ] Confirm the repo is pushed to GitHub and up to date: `origin https://github.com/OmNaphade/job-hunt.git`.
-- [ ] Decide now whether you're provisioning `job-portal-aux` or leaving it for later — it doesn't block
+- [ ] Confirm the repo is pushed to GitHub and up to date: `set the TalentFlow repository URL on your host`.
+- [ ] Decide now whether you're provisioning `talentflow-aux` or leaving it for later — it doesn't block
       anything either way.
 
 ---
@@ -177,71 +177,71 @@ box. Set the network up properly first, once, using the dedicated wizard:
 2. Choose **"Create VCN with Internet Connectivity"** — *not* the bare "Create VCN" option. This preset
    creates everything correctly wired in one shot: a **public subnet**, a **private subnet**, an Internet
    Gateway, a NAT Gateway, and the route tables/security lists connecting them.
-3. Name it (e.g. `job-portal-vcn`), leave every other field at its default (including "Use DNS hostnames in
+3. Name it (e.g. `talentflow-vcn`), leave every other field at its default (including "Use DNS hostnames in
    this VCN", which should already be checked — this is what makes VCN-internal DNS names resolve later),
    click **Create**.
 
-This one VCN, with its two subnets, is all you need — don't create a second VCN. `job-portal-edge` goes in
-the **public** subnet; `job-portal-core` and `job-portal-aux` go in the **private** subnet.
+This one VCN, with its two subnets, is all you need — don't create a second VCN. `talentflow-edge` goes in
+the **public** subnet; `talentflow-core` and `talentflow-aux` go in the **private** subnet.
 
-### Step 5.2 — Create `job-portal-core` (ARM, private subnet)
+### Step 5.2 — Create `talentflow-core` (ARM, private subnet)
 
 1. OCI Console → **Compute → Instances → Create Instance**.
-2. Name it `job-portal-core`.
+2. Name it `talentflow-core`.
 3. **Image and shape** → **Change image** → **Ubuntu** → **Ubuntu 24.04** (confirm the aarch64/ARM build is
    selected — it should be automatic once the Ampere shape is picked below).
 4. **Change shape** → **Ampere** tab → **VM.Standard.A1.Flex** → set **OCPU = 2, Memory = 12 GB**. Confirm
    the **"Always Free-eligible"** badge is showing.
 5. **Security** step: leave **Shielded instance** and **Confidential computing** both **off**.
 6. **Networking** step:
-   - Primary network: **"Select existing virtual cloud network"** → `job-portal-vcn`.
-   - Subnet: **"Select existing subnet"** → the one named **private subnet-job-portal-vcn**. This is the
+   - Primary network: **"Select existing virtual cloud network"** → `talentflow-vcn`.
+   - Subnet: **"Select existing subnet"** → the one named **private subnet-talentflow-vcn**. This is the
      key difference from a single-VM setup — pick **private**, not public.
    - **"Automatically assign public IPv4 address"** → this option should be greyed out/unavailable once a
      private subnet is selected. That's correct — this host must not get a public IP.
    - **Add SSH keys**: "Generate a key pair for me" → **Download private key** immediately, save it
      permanently. You'll reuse this same key for the other two instances.
 7. **Storage** step: leave the boot volume at its default size (~50GB).
-8. **Review**, confirm (2 OCPU/12GB, Ubuntu 24.04, VCN = `job-portal-vcn`, **private** subnet, no public
+8. **Review**, confirm (2 OCPU/12GB, Ubuntu 24.04, VCN = `talentflow-vcn`, **private** subnet, no public
    IP, SSH key attached), then **Create**.
 
 > If creation fails with "Out of host capacity" — this is regional Ampere A1 demand, not a rejection of
 > your account. Retry every few minutes.
 
-### Step 5.3 — Create `job-portal-edge` (AMD, public subnet)
+### Step 5.3 — Create `talentflow-edge` (AMD, public subnet)
 
-1. **Create Instance** again. Name it `job-portal-edge`.
+1. **Create Instance** again. Name it `talentflow-edge`.
 2. **Image and shape** → **Ubuntu 24.04** (this time the standard x86_64 build, since AMD).
 3. **Change shape** → **Specialty and previous generation** → **VM.Standard.E2.1.Micro**. This shape is
    fixed-size — no OCPU/memory sliders. Confirm the **"Always Free-eligible"** badge.
 4. **Networking** step:
-   - VCN: `job-portal-vcn`.
-   - Subnet: **public subnet-job-portal-vcn**.
+   - VCN: `talentflow-vcn`.
+   - Subnet: **public subnet-talentflow-vcn**.
    - **"Automatically assign public IPv4 address"** → turn this **on**.
    - **SSH keys**: reuse the same key downloaded in step 5.2 — **"Upload public key file"** or paste the
      public key contents (the `.pub` file downloaded alongside the private key).
 5. **Storage**: default is fine, or shrink it (this instance runs one small container) — keep in mind the
-   shared 200GB cap across all three instances if you also provision `job-portal-aux` at default size.
+   shared 200GB cap across all three instances if you also provision `talentflow-aux` at default size.
 6. **Review** and **Create**.
 
-### Step 5.4 — Create `job-portal-aux` (AMD, private subnet, optional)
+### Step 5.4 — Create `talentflow-aux` (AMD, private subnet, optional)
 
-Same as step 5.3, except: name it `job-portal-aux`, and pick the **private subnet-job-portal-vcn**
-(no public IP option will be available, matching `job-portal-core`). Skip this step entirely if you're not
+Same as step 5.3, except: name it `talentflow-aux`, and pick the **private subnet-talentflow-vcn**
+(no public IP option will be available, matching `talentflow-core`). Skip this step entirely if you're not
 using the third instance yet — nothing else in this guide depends on it existing.
 
 ### Step 5.5 — Open the firewalls (two different rule sets)
 
-**Public subnet's Security List** (attached to `job-portal-edge`'s subnet):
-Console → **Networking → Virtual Cloud Networks** → `job-portal-vcn` → **public subnet-job-portal-vcn** →
+**Public subnet's Security List** (attached to `talentflow-edge`'s subnet):
+Console → **Networking → Virtual Cloud Networks** → `talentflow-vcn` → **public subnet-talentflow-vcn** →
 **Security Lists** → default security list → **Add Ingress Rules**:
 - Source CIDR: `0.0.0.0/0`, IP Protocol: TCP, Destination Port Range: `80`
 - Source CIDR: **your own IP** (not `0.0.0.0/0`) `/32`, IP Protocol: TCP, Destination Port Range: `22` —
   restricting SSH to your own address, not the whole internet, closes off a real attack surface the
   original single-VM version of this guide left open.
 
-**Private subnet's Security List** (attached to `job-portal-core`'s and `job-portal-aux`'s subnet):
-Same navigation, but on **private subnet-job-portal-vcn** → **Add Ingress Rules**:
+**Private subnet's Security List** (attached to `talentflow-core`'s and `talentflow-aux`'s subnet):
+Same navigation, but on **private subnet-talentflow-vcn** → **Add Ingress Rules**:
 - Source CIDR: the **public subnet's CIDR block** (shown on the public subnet's details page, typically
   something like `10.0.0.0/24`) — not `0.0.0.0/0`. IP Protocol: TCP, Destination Port Range: `8080`.
 - Source CIDR: same public subnet CIDR, IP Protocol: TCP, Destination Port Range: `22` — so the SSH jump
@@ -251,14 +251,14 @@ Same navigation, but on **private subnet-job-portal-vcn** → **Add Ingress Rule
 ```bash
 sudo ufw status   # check first — Ubuntu cloud images often have no active firewall by default
 # only if ufw is active, open the port this instance actually needs:
-sudo ufw allow 80/tcp    # on job-portal-edge
-sudo ufw allow 8080/tcp  # on job-portal-core
+sudo ufw allow 80/tcp    # on talentflow-edge
+sudo ufw allow 8080/tcp  # on talentflow-core
 ```
 
 ### Step 5.6 — Find IPs and connect via the SSH jump host
 
-Once `job-portal-edge` shows **Running**, copy its **Public IP Address** from the instance details page.
-For `job-portal-core`, copy its **Private IP Address** instead (it has no public one).
+Once `talentflow-edge` shows **Running**, copy its **Public IP Address** from the instance details page.
+For `talentflow-core`, copy its **Private IP Address** instead (it has no public one).
 
 ```bash
 # Direct connection to the edge instance:
@@ -292,39 +292,39 @@ Then apply the OS-level firewall rule from step 5.5 if `ufw` is active.
 
 ### Step 5.8 — Get the code onto each host
 
-On **both** `job-portal-core` and `job-portal-edge` (and `job-portal-aux` if you're using it):
+On **both** `talentflow-core` and `talentflow-edge` (and `talentflow-aux` if you're using it):
 ```bash
-git clone https://github.com/OmNaphade/job-hunt.git
-cd job-hunt
+git clone "$TALENTFLOW_REPOSITORY_URL" talentflow
+cd talentflow
 ```
 
 From your **local** machine — `.env` is gitignored on purpose and must be copied separately, through the
-jump host, to `job-portal-core` only (that's where the services that read it live):
+jump host, to `talentflow-core` only (that's where the services that read it live):
 ```bash
 scp -i /path/to/your/private_key -o "ProxyJump=ubuntu@<EDGE_PUBLIC_IP>" \
-  "d:/PRACTICE/New folder/.env" ubuntu@<CORE_PRIVATE_IP>:~/job-hunt/.env
+  "d:/PRACTICE/New folder/.env" ubuntu@<CORE_PRIVATE_IP>:~/talentflow/.env
 ```
 
 ### Step 5.9 — Build and launch, per host
 
-On `job-portal-core`:
+On `talentflow-core`:
 ```bash
-cd ~/job-hunt
+cd ~/talentflow
 docker compose -f docker-compose.core.yml up -d --build
 watch docker compose -f docker-compose.core.yml ps
 ```
 Give the first build **20-40 minutes** — 2 OCPUs compiling 7 Spring Boot services from source is
 noticeably slower than a typical dev machine. This is expected.
 
-On `job-portal-edge`, once `job-portal-core`'s `api-gateway` is healthy:
+On `talentflow-edge`, once `talentflow-core`'s `api-gateway` is healthy:
 ```bash
-cd ~/job-hunt
-CORE_UPSTREAM="job-portal-core.<private-subnet-name>.job-portal-vcn.oraclevcn.com:8080" \
+cd ~/talentflow
+CORE_UPSTREAM="talentflow-core.<private-subnet-name>.talentflow-vcn.oraclevcn.com:8080" \
   docker compose -f docker-compose.edge.yml up -d --build
 ```
-Replace the `CORE_UPSTREAM` value with `job-portal-core`'s actual VCN-internal DNS name — visible on its
+Replace the `CORE_UPSTREAM` value with `talentflow-core`'s actual VCN-internal DNS name — visible on its
 instance details page under "Fully qualified domain name" (FQDN). To make this permanent rather than
-typed on every restart, add it to a `.env` file next to `docker-compose.edge.yml` on `job-portal-edge`
+typed on every restart, add it to a `.env` file next to `docker-compose.edge.yml` on `talentflow-edge`
 instead of exporting it inline.
 
 ---
@@ -332,7 +332,7 @@ instead of exporting it inline.
 ## 6. Verification
 
 From your **local** machine, open **`http://<EDGE_PUBLIC_IP>/`** in a browser — you should get the actual
-job portal UI, not just a JSON response. That's the real end-to-end check: it means the frontend built
+TalentFlow UI, not just a JSON response. That's the real end-to-end check: it means the frontend built
 correctly, Caddy is serving it, and the SPA can reach the API through the cross-host proxy.
 
 Then confirm the API path specifically:
@@ -340,27 +340,27 @@ Then confirm the API path specifically:
 curl -i http://<EDGE_PUBLIC_IP>/api/jobs   # expect 401 (auth required) — same as before
 ```
 
-From **inside** `job-portal-edge`, confirm the cross-host hop directly before trusting the public path:
+From **inside** `talentflow-edge`, confirm the cross-host hop directly before trusting the public path:
 ```bash
-curl -i http://job-portal-core.<private-subnet-name>.job-portal-vcn.oraclevcn.com:8080/actuator/health
+curl -i http://talentflow-core.<private-subnet-name>.talentflow-vcn.oraclevcn.com:8080/actuator/health
 ```
 
 **Confirm the private subnet is actually private** — from your local machine (outside the VCN):
 ```bash
 curl -i --max-time 5 http://<CORE_PRIVATE_IP>:8080/actuator/health   # should time out, not connect
 ```
-If this succeeds, something is misconfigured — `job-portal-core` should be unreachable from outside the VCN
+If this succeeds, something is misconfigured — `talentflow-core` should be unreachable from outside the VCN
 entirely.
 
-On `job-portal-core`, confirm every container is actually healthy, not just running:
+On `talentflow-core`, confirm every container is actually healthy, not just running:
 ```bash
 docker compose -f docker-compose.core.yml ps -a
-docker logs job-service --tail 50   # spot-check one service's logs for startup errors
+docker compose logs job-service --tail 50   # spot-check one service's logs for startup errors
 ```
-On `job-portal-edge`:
+On `talentflow-edge`:
 ```bash
 docker compose -f docker-compose.edge.yml ps -a
-docker logs frontend --tail 30      # confirm Caddy started and isn't erroring on the Caddyfile
+docker compose logs frontend --tail 30      # confirm Caddy started and isn't erroring on the Caddyfile
 ```
 
 ---
@@ -404,9 +404,9 @@ docker compose -f docker-compose.core.yml up -d
 Hibernate's `ddl-auto=update` generates a Postgres CHECK constraint from the `JobSource` enum once, when
 the table is first created — it never widens that constraint as new enum values get added later. If this
 happens on a database that already existed before a code change added new `JobSource` values, fix it
-directly on `job-portal-core`:
+directly on `talentflow-core`:
 ```bash
-docker exec jobportal-postgres psql -U postgres -d jobapp_db -c "
+docker exec talentflow-postgres psql -U postgres -d talentflow_db -c "
 ALTER TABLE jobs DROP CONSTRAINT jobs_source_check;
 ALTER TABLE jobs ADD CONSTRAINT jobs_source_check CHECK (source IN (
   'RECRUITER','ADZUNA','HIMALAYAS','ARBEITNOW',
@@ -418,22 +418,22 @@ ALTER TABLE jobs ADD CONSTRAINT jobs_source_check CHECK (source IN (
 This only needs to happen once per pre-existing database — but needs re-running (with the new value added
 to the list) every time a new `JobSource` is added to a database that already existed beforehand.
 
-**"Out of host capacity" when creating `job-portal-core`**
+**"Out of host capacity" when creating `talentflow-core`**
 Not a rejection — Ampere A1 free-tier demand in your region is high. Retry every few minutes.
 
 **Frontend loads but every API call fails / spins forever**
 99% of the time this is the cross-host hop, not the app. In order: (a) confirm `CORE_UPSTREAM` on
-`job-portal-edge` is set to `job-portal-core`'s actual FQDN (typos here fail silently — Caddy just can't
+`talentflow-edge` is set to `talentflow-core`'s actual FQDN (typos here fail silently — Caddy just can't
 resolve the name), (b) confirm the private subnet's Security List allows port 8080 **from the public
-subnet's CIDR**, (c) SSH into `job-portal-core` directly and `curl localhost:8080/actuator/health` to rule
-out the app itself, (d) from `job-portal-edge`, `curl` the core FQDN on 8080 to isolate the cross-host hop
+subnet's CIDR**, (c) SSH into `talentflow-core` directly and `curl localhost:8080/actuator/health` to rule
+out the app itself, (d) from `talentflow-edge`, `curl` the core FQDN on 8080 to isolate the cross-host hop
 specifically.
 
 **SSH jump host fails with `channel 0: open failed`**
 Usually means the private subnet's Security List doesn't allow port 22 from the public subnet's CIDR yet
 — add that rule (step 5.5) if it's missing.
 
-**Everything looks "Running" but `job-portal-edge` itself is unreachable**
+**Everything looks "Running" but `talentflow-edge` itself is unreachable**
 Check: (a) "Assign public IPv4 address" was turned on when creating it, (b) the public subnet's Security
 List allows port 80 from `0.0.0.0/0`, (c) `ufw` on the instance itself, if active, allows 80.
 
@@ -447,7 +447,7 @@ two layers: a native OCI alert (early warning), and a self-built killswitch (act
 
 ### 9.1 — Notification Topic + email alert (Console, one-time)
 
-1. Console → **Developer Services → Notifications → Topics → Create Topic**. Name it `job-portal-alerts`.
+1. Console → **Developer Services → Notifications → Topics → Create Topic**. Name it `talentflow-alerts`.
 2. Open the topic → **Create Subscription** → Protocol: **Email** → enter
    `pariharharish723@gmail.com` → **Create**. Confirm the subscription via the email Oracle sends —
    it won't deliver anything until you do.
@@ -460,7 +460,7 @@ two layers: a native OCI alert (early warning), and a self-built killswitch (act
    can show tiny non-zero forecast noise even at genuinely $0 actual cost; $1 is a real trip-wire, not
    noise).
 2. **Add Alert Rule**: threshold 50% and 100%, based on **actual spend**. Set the alert's **message** field
-   to exactly: `resources exceed free limit`. Destination: the `job-portal-alerts` topic from 9.1.
+   to exactly: `resources exceed free limit`. Destination: the `talentflow-alerts` topic from 9.1.
 3. This fires on Oracle's own internal schedule (cost data can lag actual spend by hours) — treat it as an
    early warning, not the thing that stops anything. That's what 9.3 does.
 
@@ -468,8 +468,8 @@ two layers: a native OCI alert (early warning), and a self-built killswitch (act
 
 - **`scripts/oci-cost-killswitch.sh`** — queries OCI's Usage API for month-to-date cost. If it exceeds
   `OCI_COST_LIMIT_USD`, it **stops** (not terminates — boot volumes stay intact under the separate,
-  unconditional 200GB free storage allowance, so nothing is lost) every instance named `job-portal-core`,
-  `job-portal-edge`, and `job-portal-aux` (skipping any that don't exist), then publishes
+  unconditional 200GB free storage allowance, so nothing is lost) every instance named `talentflow-core`,
+  `talentflow-edge`, and `talentflow-aux` (skipping any that don't exist), then publishes
   `"resources exceed free limit"` to the Notification Topic from 9.1 — the same message, so whichever
   channel reaches you first says the same thing.
 - **`.github/workflows/oci-cost-killswitch.yml`** — runs this script every 15 minutes via a scheduled
@@ -506,15 +506,15 @@ two layers: a native OCI alert (early warning), and a self-built killswitch (act
 ## 10. Optional next steps
 
 - **Domain + HTTPS** — Caddy is already fronting the app on port 80 (`frontend/Caddyfile`), so getting free
-  automatic HTTPS is now just: point a domain's A record at `job-portal-edge`'s public IP, change the
-  Caddyfile's `:80` to your domain name (e.g. `jobportal.example.com {`), open port 443 at both firewall
-  layers on the **public subnet only** (`job-portal-core` never needs 443), and restart the `frontend`
+  automatic HTTPS is now just: point a domain's A record at `talentflow-edge`'s public IP, change the
+  Caddyfile's `:80` to your domain name (e.g. `talentflow.example.com {`), open port 443 at both firewall
+  layers on the **public subnet only** (`talentflow-core` never needs 443), and restart the `frontend`
   container. Caddy handles Let's Encrypt certificate provisioning and renewal automatically.
 - **Stop building on the VMs entirely** — the project's GitHub Actions pipeline already builds and pushes
   backend images to `ghcr.io` on every push to `main`. A follow-up optimization is compose variants that do
   `docker compose pull && docker compose up -d` on each host instead of `--build` — much faster deploys,
   and zero compile load on the free-tier CPUs. The frontend would need a similar step added to that
   pipeline first, since it isn't currently part of the GHCR image build.
-- **Use `job-portal-aux`** — if you provisioned it in step 5.4, it's sitting idle. A candidate: a status
-  page or lightweight health-check dashboard, kept off `job-portal-core` so it can't be affected by the
+- **Use `talentflow-aux`** — if you provisioned it in step 5.4, it's sitting idle. A candidate: a status
+  page or lightweight health-check dashboard, kept off `talentflow-core` so it can't be affected by the
   core stack's resource usage.
