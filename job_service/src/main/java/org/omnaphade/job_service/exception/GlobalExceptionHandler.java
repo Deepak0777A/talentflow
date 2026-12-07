@@ -1,13 +1,19 @@
 package org.omnaphade.job_service.exception;
 
 import org.omnaphade.job_service.dtos.ErrorResponseDTO;
+import org.omnaphade.job_service.service.GeminiRequests;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -23,6 +29,35 @@ public class GlobalExceptionHandler {
 
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponseDTO> handleStatus(ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode())
+                .body(new ErrorResponseDTO(ex.getReason(), ex.getStatusCode().value(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleParameterValidation(HandlerMethodValidationException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponseDTO("Invalid request parameters", 400, LocalDateTime.now()));
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, MissingServletRequestPartException.class})
+    public ResponseEntity<ErrorResponseDTO> handleMalformedRequest() {
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponseDTO("The request body could not be read", 400, LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponseDTO> handleOversizedUpload() {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(new ErrorResponseDTO("Choose a file up to 2 MB", 413, LocalDateTime.now()));
+    }
+    @ExceptionHandler(GeminiRequests.Failure.class)
+    public ResponseEntity<ErrorResponseDTO> handleAiFailure(GeminiRequests.Failure ex) {
+        return ResponseEntity.status(ex.status())
+                .body(new ErrorResponseDTO(ex.getMessage(), ex.status().value(), LocalDateTime.now()));
+    }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponseDTO> handleNotFound(ResourceNotFoundException ex) {

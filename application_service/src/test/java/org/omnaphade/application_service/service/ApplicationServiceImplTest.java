@@ -11,6 +11,7 @@ import org.omnaphade.application_service.exception.BadRequestException;
 import org.omnaphade.application_service.exception.ResourceNotFoundException;
 import org.omnaphade.application_service.kafka.ApplicationEventProducer;
 import org.omnaphade.application_service.repository.ApplicationRepository;
+import org.omnaphade.application_service.repository.ApplicationStageHistoryRepository;
 import org.omnaphade.application_service.storage.FileStorageService;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -32,6 +33,8 @@ class ApplicationServiceImplTest {
 
     @Mock
     private ApplicationRepository applicationRepository;
+    @Mock
+    private ApplicationStageHistoryRepository stageHistory;
 
     @Mock
     private ApplicationEventProducer eventProducer;
@@ -43,7 +46,7 @@ class ApplicationServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        applicationService = new ApplicationServiceImpl(applicationRepository, eventProducer, fileStorageService);
+        applicationService = new ApplicationServiceImpl(applicationRepository, stageHistory, eventProducer, fileStorageService);
     }
 
     private Application application(Long id, Long jobId, Long userId, ApplicationStatus status) {
@@ -97,12 +100,15 @@ class ApplicationServiceImplTest {
     void updateStatus_validTransition_savesAndPublishesKafkaEvent() {
         Application existing = application(1L, 5L, 4L, ApplicationStatus.APPLIED);
         when(applicationRepository.findById(1L)).thenReturn(Optional.of(existing));
-        when(applicationRepository.save(any(Application.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(applicationRepository.saveAndFlush(any(Application.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ApplicationResponseDTO result = applicationService.updateStatus(1L, ApplicationStatus.SHORTLISTED);
+        ApplicationResponseDTO result = applicationService.updateStatus(1L, ApplicationStatus.SHORTLISTED, 9L);
 
         assertThat(result.getStatus()).isEqualTo("SHORTLISTED");
         verify(eventProducer).publishStatusChanged(4L, 5L, "SHORTLISTED", 1L);
+        verify(stageHistory).save(argThat(change -> change.getActorUserId().equals(9L)
+                && change.getPreviousStatus() == ApplicationStatus.APPLIED
+                && change.getNextStatus() == ApplicationStatus.SHORTLISTED));
     }
 
     @Test
@@ -110,7 +116,7 @@ class ApplicationServiceImplTest {
         Application existing = application(1L, 5L, 4L, ApplicationStatus.HIRED);
         when(applicationRepository.findById(1L)).thenReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> applicationService.updateStatus(1L, ApplicationStatus.SHORTLISTED))
+        assertThatThrownBy(() -> applicationService.updateStatus(1L, ApplicationStatus.SHORTLISTED, 9L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Cannot transition");
 
@@ -123,7 +129,7 @@ class ApplicationServiceImplTest {
         Application existing = application(1L, 5L, 4L, ApplicationStatus.APPLIED);
         when(applicationRepository.findById(1L)).thenReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> applicationService.updateStatus(1L, ApplicationStatus.HIRED))
+        assertThatThrownBy(() -> applicationService.updateStatus(1L, ApplicationStatus.HIRED, 9L))
                 .isInstanceOf(BadRequestException.class);
     }
 

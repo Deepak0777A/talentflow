@@ -53,11 +53,25 @@ class JwtAuthFilterTest {
     @Test
     void publicPath_passesThroughWithoutToken() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/auth/login");
+        when(request.getMethod()).thenReturn("POST");
 
         filter.doFilter(request, response, filterChain);
 
         verify(filterChain).doFilter(request, response);
         verify(response, never()).sendError(anyInt(), anyString());
+    }
+
+    @Test
+    void passwordResetIsPublicButPrefixesAreNot() throws Exception {
+        when(request.getRequestURI()).thenReturn("/api/auth/password-reset/request");
+        when(request.getMethod()).thenReturn("POST");
+        filter.doFilter(request, response, filterChain);
+        verify(filterChain).doFilter(request, response);
+
+        when(request.getRequestURI()).thenReturn("/api/auth/login/extra");
+        filter.doFilter(request, response, filterChain);
+        verify(response).sendError(eq(401), anyString());
+        verify(filterChain, times(1)).doFilter(request, response);
     }
 
     @Test

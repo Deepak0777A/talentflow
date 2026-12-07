@@ -7,5 +7,6 @@ import java.util.List;
 
 public interface JobSkillRepository extends JpaRepository<JobSkill, Long> {
     List<JobSkill> findByJobId(Long jobId);
+    List<JobSkill> findByJobIdInOrderById(List<Long> jobIds);
     void deleteByJobId(Long jobId);
 }

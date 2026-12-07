@@ -3,6 +3,7 @@ import AppLayout from './components/AppLayout'
 import { useAuth } from './context/AuthContext'
 import ApplicationsPage from './pages/ApplicationsPage'
 import AuthPage from './pages/AuthPage'
+import CareerPage from './pages/CareerPage'
 import CompaniesPage from './pages/CompaniesPage'
 import DashboardPage from './pages/DashboardPage'
 import JobsPage from './pages/JobsPage'
@@ -90,6 +91,14 @@ function App() {
             <RequireAuth>
               <JobsPage />
             </RequireAuth>
+          }
+        />
+        <Route
+          path="/career"
+          element={
+            <RequireRole roles={['JOB_SEEKER']}>
+              <CareerPage />
+            </RequireRole>
           }
         />
         <Route

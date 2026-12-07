@@ -25,6 +25,7 @@ public class Company {
     private String website;
 
     private String location;
+    private Long ownerUserId;
 
     private LocalDateTime createdAt;
 

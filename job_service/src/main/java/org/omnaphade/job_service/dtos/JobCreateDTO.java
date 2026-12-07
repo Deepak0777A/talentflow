@@ -4,6 +4,7 @@ import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.util.List;
+import java.time.Instant;
 
 @Data
 @NoArgsConstructor
@@ -31,6 +32,7 @@ public class JobCreateDTO {
 
     @PositiveOrZero
     private int experienceRequired;
+    private Instant applicationDeadline;
 
     private List<String> skills;
 }

@@ -3,6 +3,7 @@ package org.omnaphade.application_service.service;
 import org.omnaphade.application_service.dtos.ApplicationCreateDTO;
 import org.omnaphade.application_service.dtos.ApplicationResponseDTO;
 import org.omnaphade.application_service.entities.ApplicationStatus;
+import org.omnaphade.application_service.entities.ApplicationStageChange;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -12,7 +13,8 @@ public interface IApplicationService {
     ApplicationResponseDTO getApplicationById(Long id);
     List<ApplicationResponseDTO> getApplicationsByUser(Long userId);
     List<ApplicationResponseDTO> getApplicationsByJob(Long jobId);
-    ApplicationResponseDTO updateStatus(Long id, ApplicationStatus status);
+    ApplicationResponseDTO updateStatus(Long id, ApplicationStatus status, Long actorUserId);
+    List<ApplicationStageChange> getStageHistory(Long id);
     void withdrawApplication(Long id, Long userId);
     ApplicationResponseDTO uploadResume(Long id, Long requestingUserId, MultipartFile file);
     String getResumePath(Long id, Long requestingUserId, boolean privileged);

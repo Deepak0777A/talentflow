@@ -1,4 +1,4 @@
-# Job Portal — API & Architecture Documentation
+# TalentFlow — API & Architecture Documentation
 
 > **Last updated:** 2026-08-02  
 > **Stack:** Java 21 · Spring Boot 3.5.11 · Spring Cloud 2025.0.1 · PostgreSQL · Kafka  
@@ -272,15 +272,15 @@ application_service ──Kafka──► notification_service
 ### Token Lifecycle
 ```
 Register/Login → accessToken (15 min) + refreshToken (7 days, DB-stored)
-POST /api/auth/refresh → new accessToken (refreshToken reused)
-POST /api/auth/logout  → refreshToken deleted from DB (invalidated)
+POST /api/auth/refresh → new accessToken and refreshToken, previous refreshToken consumed
+POST /api/auth/logout  → refreshToken revoked
 ```
 
 ### Authorization Layers
 ```
 Layer 1: API Gateway JwtAuthFilter
   → Rejects requests with invalid/missing JWT (except /api/auth/register, /api/auth/login,
-    /api/auth/refresh, /actuator/health, /actuator/info, /actuator/prometheus,
+    /api/auth/refresh, /api/auth/logout, the two password-reset POSTs, /actuator/health, /actuator/info, /actuator/prometheus,
     and GET /api/users/{id}/avatar — the last one is a narrow exception so the frontend can
     load avatars via a plain <img src>, which cannot send an Authorization header)
   → All 6 business services are behind this filter in production
@@ -310,11 +310,11 @@ client IP via Resilience4j `RateLimiter`:
 
 | Bucket | Applies to | Limit | Window |
 |---|---|---|---|
-| `login` | `POST /api/auth/login`, `POST /api/auth/register` | 5 requests | 60s |
+| `login` | Login, registration, refresh, and password-reset routes | 5 requests | 60s |
 | `standard` | every other `/api/**` route | 100 requests | 60s |
 
 Exceeding the limit returns `429 Too Many Requests` with a `Retry-After` header and the standard error
-body. Client IP is read from `X-Forwarded-For` (first hop) if present, else the socket address.
+body. Client IP uses the socket address unless the peer is an explicitly configured trusted proxy.
 Limits are configurable via `rate-limit.login.limit`, `rate-limit.login.refresh-seconds`,
 `rate-limit.default.limit`, `rate-limit.default.refresh-seconds` on `api_gateway`.
 
@@ -516,11 +516,8 @@ Errors: `401` current password wrong · `400` validation failed
 { "email": "alice@example.com" }
 // Response: 204 No Content
 ```
-Always returns `204` whether or not the email exists (deliberately non-enumerating, so callers can't
-probe for registered accounts). On a match, a reset token (`UUID.UUID`, SHA-256-hashed at rest, 30-minute
-expiry, single-use) is generated and any prior unused tokens for that user are deleted. **No email/SMS
-integration is wired up** — the raw token is only written to the `auth_service` application log
-(`Password reset token for <email>: <token>`); wire up real delivery before using this in production.
+Always returns `204`. For a matching account with SMTP configured, Auth sends a single-use reset code
+valid for 30 minutes. Auth stores only the hash of the code and invalidates previous codes.
 Frontend flow: `AuthPage` → "Forgot password?".
 
 ---
@@ -528,7 +525,7 @@ Frontend flow: `AuthPage` → "Forgot password?".
 ### POST /api/auth/password-reset/confirm — Public
 ```json
 // Request
-{ "token": "<raw token from the log>", "newPassword": "NewPass456!" }  // newPassword min 6 chars
+{ "token": "<code from the email>", "newPassword": "NewPass456!" }
 // Response: 204 No Content
 ```
 On success, all of the user's refresh tokens are revoked (forces re-login everywhere).
@@ -543,7 +540,7 @@ Response: `204 No Content`. Errors: `403` not admin · `404` not found
 
 ## 2. User/Profile Service (:8082)
 
-### POST /api/users/{userId}/profile — Internal (no auth) / or 🔒
+### POST /api/users/{userId}/profile 🔒 Self or platform admin
 ```json
 // Request
 {
@@ -818,7 +815,7 @@ Errors: `409` already a recruiter for this company
 
 ---
 
-### GET /api/companies/{companyId}/recruiters — Public
+### GET /api/companies/{companyId}/recruiters 🔒 Authorized company member or platform admin
 Response: array of recruiter objects.
 
 ---
@@ -1231,3 +1228,5 @@ Admin seed note:
   - `ADMIN_SEED_ENABLED`
   - `ADMIN_SEED_EMAIL`
   - `ADMIN_SEED_PASSWORD`
+
+> Use [the current TalentFlow API reference](docs/API.md) for authorization, workflow changes, and additional routes.

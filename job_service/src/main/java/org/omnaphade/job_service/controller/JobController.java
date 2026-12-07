@@ -5,9 +5,12 @@ import lombok.RequiredArgsConstructor;
 import org.omnaphade.job_service.dtos.JobCreateDTO;
 import org.omnaphade.job_service.dtos.JobResponseDTO;
 import org.omnaphade.job_service.entities.JobStatus;
+import org.omnaphade.job_service.exception.ResourceNotFoundException;
 import org.omnaphade.job_service.service.IJobService;
+import org.omnaphade.job_service.service.JobRecruitmentAccess;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -21,12 +24,15 @@ import java.util.List;
 public class JobController {
 
     private final IJobService jobService;
+    private final JobRecruitmentAccess access;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
     public ResponseEntity<JobResponseDTO> createJob(
             @Valid @RequestBody JobCreateDTO dto,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             Authentication auth) {
+        access.requireCompanyAccess(dto.getCompanyId(), auth, authorization);
         Long userId = Long.parseLong(auth.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(jobService.createJob(dto, userId));
     }
@@ -65,8 +71,33 @@ public class JobController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<JobResponseDTO> getJobById(@PathVariable("id") Long id) {
-        return ResponseEntity.ok(jobService.getJobById(id));
+    public ResponseEntity<JobResponseDTO> getJobById(@PathVariable("id") Long id,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            Authentication auth) {
+        JobResponseDTO job = jobService.getJobById(id);
+        if (JobStatus.DRAFT.name().equals(job.getStatus())) {
+            if (auth == null || authorization == null) {
+                throw new ResourceNotFoundException("Job not found: " + id);
+            }
+            access.requireJobAccess(id, auth, authorization);
+            return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(job);
+        }
+        return ResponseEntity.ok(job);
+    }
+
+    @GetMapping("/{id}/application-availability")
+    @PreAuthorize("hasRole('JOB_SEEKER')")
+    public ResponseEntity<Void> applicationAvailability(@PathVariable Long id) {
+        access.requireOpenJob(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/recruitment-access")
+    @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
+    public ResponseEntity<Void> recruitmentAccess(@PathVariable Long id,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Authentication auth) {
+        access.requireJobAccess(id, auth, authorization);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/company/{companyId}")
@@ -84,7 +115,9 @@ public class JobController {
     public ResponseEntity<JobResponseDTO> updateJob(
             @PathVariable("id") Long id,
             @Valid @RequestBody JobCreateDTO dto,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             Authentication auth) {
+        access.requireJobAccess(id, auth, authorization);
         Long userId = Long.parseLong(auth.getName());
         return ResponseEntity.ok(jobService.updateJob(id, dto, userId));
     }
@@ -94,7 +127,9 @@ public class JobController {
     public ResponseEntity<JobResponseDTO> updateJobStatus(
             @PathVariable("id") Long id,
             @RequestParam("status") JobStatus status,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             Authentication auth) {
+        access.requireJobAccess(id, auth, authorization);
         Long userId = Long.parseLong(auth.getName());
         return ResponseEntity.ok(jobService.updateJobStatus(id, status, userId));
     }
@@ -103,7 +138,9 @@ public class JobController {
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
     public ResponseEntity<Void> deleteJob(
             @PathVariable("id") Long id,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             Authentication auth) {
+        access.requireJobAccess(id, auth, authorization);
         Long userId = Long.parseLong(auth.getName());
         jobService.deleteJob(id, userId);
         return ResponseEntity.noContent().build();

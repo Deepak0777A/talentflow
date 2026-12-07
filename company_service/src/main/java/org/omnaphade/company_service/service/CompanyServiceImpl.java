@@ -33,12 +33,18 @@ public class CompanyServiceImpl implements ICompanyService {
     @Caching(evict = {
             @CacheEvict(value = CacheConfig.COMPANIES_LIST, allEntries = true)
     })
-    public CompanyResponseDTO createCompany(CompanyCreateDTO dto) {
+    public CompanyResponseDTO createCompany(CompanyCreateDTO dto, Long ownerUserId) {
         if (companyRepository.existsByName(dto.getName())) {
             throw new DuplicateResourceException("Company already exists: " + dto.getName());
         }
         Company company = CompanyMapper.toEntity(dto);
+        company.setOwnerUserId(ownerUserId);
         return CompanyMapper.toDTO(companyRepository.save(company));
+    }
+
+    @Override
+    public void assignOwner(Long companyId, Long ownerUserId) {
+        findById(companyId).setOwnerUserId(ownerUserId);
     }
 
     @Override
@@ -86,6 +92,7 @@ public class CompanyServiceImpl implements ICompanyService {
         }
         Recruiter recruiter = RecruiterMapper.toEntity(dto);
         recruiter.setCompanyId(companyId);
+        recruiter.setAccessGranted(true);
         return RecruiterMapper.toDTO(recruiterRepository.save(recruiter));
     }
 

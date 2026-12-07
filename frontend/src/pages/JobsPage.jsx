@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import SectionCard from '../components/SectionCard'
 import { ErrorMessage, SuccessMessage } from '../components/Message'
 import { EmptyState, ListSkeleton } from '../components/StateBlocks'
@@ -15,10 +16,16 @@ const jobDefault = {
   minSalary: '',
   maxSalary: '',
   experienceRequired: '',
+  applicationDeadline: '',
   skills: '',
 }
 
 const PAGE_SIZE = 10
+const jobTypes = {
+  FULL_TIME: 'Full-time',
+  PART_TIME: 'Part-time',
+  CONTRACT: 'Contract',
+}
 
 function asJobList(payload) {
   if (Array.isArray(payload)) return payload
@@ -40,6 +47,8 @@ function asPageMeta(payload) {
 export default function JobsPage() {
   const { role } = useAuth()
   const confirm = useConfirm()
+  const [params] = useSearchParams()
+  const requestedJob = params.get('jobId')
   const isJobSeeker = role === 'JOB_SEEKER'
   const [jobs, setJobs] = useState([])
   const [pageMeta, setPageMeta] = useState(null)
@@ -63,6 +72,10 @@ export default function JobsPage() {
   const [success, setSuccess] = useState('')
   const [savedJobIds, setSavedJobIds] = useState(new Set())
   const [showSavedOnly, setShowSavedOnly] = useState(false)
+  const [isDrafting, setIsDrafting] = useState(false)
+  const [draftError, setDraftError] = useState('')
+  const [searchNotice, setSearchNotice] = useState('')
+  const [openedAt] = useState(Date.now)
 
   async function loadSavedJobIds() {
     if (!isJobSeeker) return
@@ -75,6 +88,7 @@ export default function JobsPage() {
   }
 
   async function loadJobs(targetPage = 0) {
+    setSearchNotice('')
     setError('')
     setIsLoadingJobs(true)
     try {
@@ -91,6 +105,7 @@ export default function JobsPage() {
   }
 
   async function loadSavedJobs() {
+    setSearchNotice('')
     setError('')
     setIsLoadingJobs(true)
     try {
@@ -127,13 +142,8 @@ export default function JobsPage() {
     }
   }
 
-  useEffect(() => {
-    loadJobs()
-    loadSavedJobIds()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   async function fetchSearchResults(targetPage = 0) {
+    setSearchNotice('')
     setError('')
     setIsLoadingJobs(true)
     try {
@@ -164,11 +174,67 @@ export default function JobsPage() {
     fetchSearchResults(0)
   }
 
+  async function searchSemantically() {
+    setError('')
+    setSearchNotice('')
+    setIsLoadingJobs(true)
+    try {
+      const { data } = await api.get('/api/jobs/search/semantic', {
+        params: {
+          q: filters.keyword.trim(),
+          location: filters.location || undefined,
+          jobType: filters.jobType || undefined,
+          maxExperience: filters.maxExperience || undefined,
+          minSalary: filters.minSalary || undefined,
+        },
+        timeout: 25000,
+      })
+      setJobs(asJobList(data.jobs))
+      setPageMeta(null)
+      setShowSavedOnly(false)
+      setActiveView('search')
+      setSearchNotice(data.mode === 'keyword' ? 'Showing keyword results. Semantic search is unavailable.' : '')
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setIsLoadingJobs(false)
+    }
+  }
+
   function goToPage(targetPage) {
     if (activeView === 'search') {
       fetchSearchResults(targetPage)
     } else {
       loadJobs(targetPage)
+    }
+  }
+
+  async function draftDescription() {
+    const { title, location, jobType, skills, experienceRequired } = form
+    setDraftError('')
+    setIsDrafting(true)
+    try {
+      const { data } = await api.post(
+        '/api/jobs/ai/description',
+        {
+          title: title.trim(), location, jobType: jobTypes[jobType] || jobType, skills,
+          experienceRequired: experienceRequired ? Number(experienceRequired) : null,
+        },
+        { timeout: 30000 },
+      )
+      setForm((current) => {
+        const sameJob = current.title === title && current.location === location &&
+          current.jobType === jobType && current.skills === skills &&
+          current.experienceRequired === experienceRequired
+
+        return sameJob && !current.description.trim()
+          ? { ...current, description: data.description }
+          : current
+      })
+    } catch (err) {
+      setDraftError(getErrorMessage(err))
+    } finally {
+      setIsDrafting(false)
     }
   }
 
@@ -184,6 +250,7 @@ export default function JobsPage() {
         minSalary: form.minSalary ? Number(form.minSalary) : 0,
         maxSalary: form.maxSalary ? Number(form.maxSalary) : 0,
         experienceRequired: form.experienceRequired ? Number(form.experienceRequired) : 0,
+        applicationDeadline: form.applicationDeadline ? new Date(form.applicationDeadline).toISOString() : null,
         skills: form.skills
           .split(',')
           .map((x) => x.trim())
@@ -209,6 +276,7 @@ export default function JobsPage() {
         minSalary: form.minSalary ? Number(form.minSalary) : undefined,
         maxSalary: form.maxSalary ? Number(form.maxSalary) : undefined,
         experienceRequired: form.experienceRequired ? Number(form.experienceRequired) : 0,
+        applicationDeadline: form.applicationDeadline ? new Date(form.applicationDeadline).toISOString() : null,
         skills: form.skills
           .split(',')
           .map((x) => x.trim())
@@ -224,20 +292,36 @@ export default function JobsPage() {
 
   async function getJobById(event) {
     event.preventDefault()
+    await fetchJobById(jobIdLookup)
+  }
+
+  async function fetchJobById(id) {
     setError('')
     setSuccess('')
+    setSearchNotice('')
     setIsLoadingJobs(true)
     try {
-      const response = await api.get(`/api/jobs/${jobIdLookup}`)
+      const response = await api.get(`/api/jobs/${id}`)
       setJobs(response.data ? [response.data] : [])
       setPageMeta(null)
-      setSuccess('Loaded job by ID')
+      setShowSavedOnly(false)
+      setActiveView('all')
     } catch (err) {
       setError(getErrorMessage(err))
     } finally {
       setIsLoadingJobs(false)
     }
   }
+
+  useEffect(() => {
+    if (requestedJob && /^\d+$/.test(requestedJob)) {
+      fetchJobById(requestedJob)
+    } else {
+      loadJobs()
+    }
+    loadSavedJobIds()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedJob])
 
   async function getJobsByCompany(event) {
     event.preventDefault()
@@ -293,95 +377,146 @@ export default function JobsPage() {
 
   return (
     <div className="space-y-6">
-      <SectionCard title="Jobs Module" subtitle="Browse and search live jobs from job_service.">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="page-title">Jobs</h1>
+          <p className="mt-2 text-sm text-slate-600">Find openings by keyword or location.</p>
+        </div>
+        {canCreate ? <Link to="/jobs#post-job" className="btn btn-primary">Post a job</Link> : null}
+      </div>
+
+      <SectionCard title="Search jobs">
         <ErrorMessage text={error} />
         <SuccessMessage text={success} />
 
-        <form className="mt-4 grid gap-3 md:grid-cols-6" onSubmit={searchJobs}>
-          <input
-            className="input"
-            placeholder="Keyword"
-            value={filters.keyword}
-            onChange={(event) => setFilters((prev) => ({ ...prev, keyword: event.target.value }))}
-          />
-          <input
-            className="input"
-            placeholder="Location"
-            value={filters.location}
-            onChange={(event) => setFilters((prev) => ({ ...prev, location: event.target.value }))}
-          />
-          <select
-            className="input"
-            value={filters.jobType}
-            onChange={(event) => setFilters((prev) => ({ ...prev, jobType: event.target.value }))}
-          >
-            <option value="">Any Type</option>
-            <option value="FULL_TIME">FULL_TIME</option>
-            <option value="PART_TIME">PART_TIME</option>
-            <option value="CONTRACT">CONTRACT</option>
-          </select>
-          <input
-            className="input"
-            placeholder="Min salary"
-            value={filters.minSalary}
-            onChange={(event) => setFilters((prev) => ({ ...prev, minSalary: event.target.value }))}
-          />
-          <input
-            className="input"
-            placeholder="Max experience"
-            value={filters.maxExperience}
-            onChange={(event) =>
-              setFilters((prev) => ({ ...prev, maxExperience: event.target.value }))
-            }
-          />
-          <button
-            type="submit"
-            className="btn btn-accent"
-          >
-            Search
-          </button>
+        <form onSubmit={searchJobs}>
+          <div className="grid items-end gap-3 sm:grid-cols-[1.3fr_1fr_auto]">
+            <label>
+              <span className="field-label">Keyword</span>
+              <input
+                className="input"
+                placeholder="Job title or keyword"
+                value={filters.keyword}
+                onChange={(event) => setFilters((prev) => ({ ...prev, keyword: event.target.value }))}
+              />
+            </label>
+            <label>
+              <span className="field-label">Location</span>
+              <input
+                className="input"
+                placeholder="City or remote"
+                value={filters.location}
+                onChange={(event) => setFilters((prev) => ({ ...prev, location: event.target.value }))}
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="btn btn-primary">Search</button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={searchSemantically}
+                disabled={!filters.keyword.trim() || isLoadingJobs}
+              >
+                Semantic search
+              </button>
+            </div>
+          </div>
+
+          <details className="disclosure mt-4">
+            <summary>More filters</summary>
+            <div className="grid gap-3 pb-3 sm:grid-cols-3">
+              <label>
+                <span className="field-label">Job type</span>
+                <select
+                  className="input"
+                  value={filters.jobType}
+                  onChange={(event) => setFilters((prev) => ({ ...prev, jobType: event.target.value }))}
+                >
+                  <option value="">Any type</option>
+                  {Object.entries(jobTypes).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="field-label">Minimum salary</span>
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  value={filters.minSalary}
+                  onChange={(event) => setFilters((prev) => ({ ...prev, minSalary: event.target.value }))}
+                />
+              </label>
+              <label>
+                <span className="field-label">Maximum experience (years)</span>
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  value={filters.maxExperience}
+                  onChange={(event) => setFilters((prev) => ({ ...prev, maxExperience: event.target.value }))}
+                />
+              </label>
+            </div>
+          </details>
         </form>
 
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <form className="flex gap-2" onSubmit={getJobById}>
-            <input
-              className="input flex-1"
-              placeholder="Get job by ID"
-              value={jobIdLookup}
-              onChange={(event) => setJobIdLookup(event.target.value)}
-            />
-            <button type="submit" className="btn btn-dark btn-sm">
-              Get
-            </button>
-          </form>
-          <form className="flex gap-2" onSubmit={getJobsByCompany}>
-            <input
-              className="input flex-1"
-              placeholder="Get jobs by company ID"
-              value={companyIdLookup}
-              onChange={(event) => setCompanyIdLookup(event.target.value)}
-            />
-            <button type="submit" className="btn btn-dark btn-sm">
-              Load
-            </button>
-          </form>
-        </div>
+        <details className="disclosure">
+          <summary>Look up by ID</summary>
+          <div className="grid gap-3 pb-3 md:grid-cols-2">
+            <form className="flex gap-2" onSubmit={getJobById}>
+              <input
+                className="input flex-1"
+                aria-label="Job ID"
+                placeholder="Job ID"
+                pattern="[0-9]+"
+                required
+                value={jobIdLookup}
+                onChange={(event) => setJobIdLookup(event.target.value)}
+              />
+              <button type="submit" className="btn btn-secondary btn-sm">
+                Find job
+              </button>
+            </form>
+            <form className="flex gap-2" onSubmit={getJobsByCompany}>
+              <input
+                className="input flex-1"
+                aria-label="Company ID"
+                placeholder="Company ID"
+                value={companyIdLookup}
+                onChange={(event) => setCompanyIdLookup(event.target.value)}
+              />
+              <button type="submit" className="btn btn-secondary btn-sm">
+                Find jobs
+              </button>
+            </form>
+          </div>
+        </details>
+      </SectionCard>
 
+      <SectionCard
+        title={showSavedOnly ? 'Saved jobs' : activeView === 'search' ? 'Search results' : 'Job listings'}
+        right={
+          pageMeta ? <span className="text-sm text-slate-600">{pageMeta.totalElements} {pageMeta.totalElements === 1 ? 'job' : 'jobs'}</span> : null
+        }
+      >
+        {searchNotice ? <p role="status" className="mb-3 text-sm text-slate-600">{searchNotice}</p> : null}
         {isJobSeeker ? (
-          <div className="mt-3 flex gap-2">
+          <div className="choice-group w-fit" role="group" aria-label="Job listings">
             <button
               type="button"
               onClick={() => loadJobs(0)}
-              className={`btn btn-sm ${!showSavedOnly ? 'btn-dark' : 'btn-secondary'}`}
+              aria-pressed={!showSavedOnly}
+              className="choice-option"
             >
-              All Jobs
+              All jobs
             </button>
             <button
               type="button"
               onClick={loadSavedJobs}
-              className={`btn btn-sm ${showSavedOnly ? 'btn-dark' : 'btn-secondary'}`}
+              aria-pressed={showSavedOnly}
+              className="choice-option"
             >
-              Saved Jobs
+              Saved jobs
             </button>
           </div>
         ) : null}
@@ -390,11 +525,11 @@ export default function JobsPage() {
 
         {!isLoadingJobs && jobs.length === 0 ? (
           <EmptyState
-            title="No jobs to display"
+            title={showSavedOnly ? 'No saved jobs yet' : 'No jobs found'}
             message={
               showSavedOnly
-                ? 'You haven’t saved any jobs yet.'
-                : 'Try broader search filters or create a new job posting.'
+                ? 'Save a listing to find it here later.'
+                : 'Try a different keyword, location, or set of filters.'
             }
           />
         ) : null}
@@ -402,12 +537,12 @@ export default function JobsPage() {
         {!isLoadingJobs && jobs.length > 0 ? (
           <div className="mt-4 grid gap-3">
             {jobs.map((job) => (
-              <article key={job.id} className="item-card">
+              <article key={job.id} className="item-card sm:p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-lg font-black text-slate-900">{job.title}</p>
-                    {job.source && job.source !== 'RECRUITER' ? (
-                      <span className="badge badge-info">{job.source}</span>
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold tracking-tight break-words">{job.title}</h3>
+                    {job.companyName ? (
+                      <p className="mt-1 text-sm font-semibold text-slate-700">{job.companyName}</p>
                     ) : null}
                   </div>
                   {isJobSeeker ? (
@@ -415,32 +550,51 @@ export default function JobsPage() {
                       type="button"
                       onClick={() => toggleSaveJob(job.id)}
                       aria-label={savedJobIds.has(job.id) ? 'Unsave job' : 'Save job'}
+                      aria-pressed={savedJobIds.has(job.id)}
                       className={`btn btn-sm shrink-0 ${
                         savedJobIds.has(job.id) ? 'btn-warning' : 'btn-secondary'
                       }`}
                     >
-                      {savedJobIds.has(job.id) ? '★ Saved' : '☆ Save'}
+                      {savedJobIds.has(job.id) ? 'Saved' : 'Save'}
                     </button>
                   ) : null}
                 </div>
-                {job.companyName ? (
-                  <p className="mt-1 text-sm font-semibold text-slate-700">{job.companyName}</p>
-                ) : null}
-                <p className="text-sm text-slate-600">{job.location} • {job.jobType}</p>
-                <p className="mt-2 text-sm text-slate-700">{job.description}</p>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs uppercase tracking-wider text-slate-500">
-                    Status: {job.status}
+                <p className="mt-2 text-sm text-slate-600">
+                  {[job.location, jobTypes[job.jobType] || job.jobType].filter(Boolean).join(' · ')}
+                </p>
+                <p className="mt-3 max-w-prose text-sm leading-relaxed break-words text-slate-700">{job.description}</p>
+                {job.applicationDeadline ? (
+                  <p className="mt-2 text-sm text-slate-600">
+                    Applications close {new Date(job.applicationDeadline).toLocaleString()}
                   </p>
+                ) : null}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-2">
+                    {job.status ? <span className="badge">{job.status[0] + job.status.slice(1).toLowerCase()}</span> : null}
+                    {job.source && job.source !== 'RECRUITER' ? (
+                      <span className="badge">{job.source.replaceAll('_', ' ')}</span>
+                    ) : null}
+                  </div>
                   {job.externalUrl ? (
                     <a
                       href={job.externalUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-xs font-semibold text-indigo-600 hover:underline"
+                      className="btn btn-secondary btn-sm"
                     >
-                      View original listing →
+                      View original listing <span aria-hidden="true">&nearr;</span>
                     </a>
+                  ) : isJobSeeker && job.status === 'OPEN' &&
+                      (!job.applicationDeadline || Date.parse(job.applicationDeadline) > openedAt) ? (
+                    <Link to={`/applications?jobId=${job.id}#apply`} className="btn btn-primary btn-sm">
+                      Apply
+                    </Link>
+                  ) : null}
+                  {isJobSeeker && job.status === 'OPEN' &&
+                      (!job.applicationDeadline || Date.parse(job.applicationDeadline) > openedAt) ? (
+                    <Link to={`/career?jobId=${job.id}#interview-prep`} className="btn btn-secondary btn-sm">
+                      Practice interview
+                    </Link>
                   ) : null}
                 </div>
               </article>
@@ -477,7 +631,7 @@ export default function JobsPage() {
       </SectionCard>
 
       {canCreate ? (
-        <SectionCard title="Post Job" subtitle="Recruiter/Admin action: create new listings.">
+        <SectionCard id="post-job" title="Post a job">
           <form className="grid gap-3 md:grid-cols-2" onSubmit={createJob}>
             <input
               className="input"
@@ -505,18 +659,10 @@ export default function JobsPage() {
               value={form.jobType}
               onChange={(event) => setForm((prev) => ({ ...prev, jobType: event.target.value }))}
             >
-              <option value="FULL_TIME">FULL_TIME</option>
-              <option value="PART_TIME">PART_TIME</option>
-              <option value="CONTRACT">CONTRACT</option>
+              {Object.entries(jobTypes).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
-            <textarea
-              className="input md:col-span-2"
-              placeholder="Description"
-              rows={4}
-              required
-              value={form.description}
-              onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
-            />
             <input
               className="input"
               placeholder="Min salary"
@@ -543,6 +689,39 @@ export default function JobsPage() {
               value={form.skills}
               onChange={(event) => setForm((prev) => ({ ...prev, skills: event.target.value }))}
             />
+            <label className="md:col-span-2">
+              <span className="field-label">Application deadline (optional)</span>
+              <input className="input" type="datetime-local" value={form.applicationDeadline}
+                onChange={(event) => setForm((prev) => ({ ...prev, applicationDeadline: event.target.value }))} />
+            </label>
+            <div className="md:col-span-2">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="job-description" className="text-sm font-semibold">Description</label>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={draftDescription}
+                  disabled={isDrafting || !form.title.trim() || Boolean(form.description.trim())}
+                  aria-describedby="job-description-hint"
+                >
+                  {isDrafting ? 'Drafting…' : 'Draft with Gemini'}
+                </button>
+              </div>
+              <ErrorMessage text={draftError} />
+              <textarea
+                id="job-description"
+                className="input"
+                rows={6}
+                required
+                value={form.description}
+                onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
+              />
+              <p id="job-description-hint" className="field-hint mt-1" aria-live="polite">
+                {isDrafting
+                  ? 'Gemini is generating a draft. You can still write your own description.'
+                  : 'Enter a title to start a draft. Review it before publishing.'}
+              </p>
+            </div>
             <button
               type="submit"
               className="btn btn-dark md:col-span-2"
@@ -551,55 +730,59 @@ export default function JobsPage() {
             </button>
           </form>
 
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <form className="item-card grid gap-3" onSubmit={updateJob}>
-              <p className="text-sm font-semibold text-slate-700">PUT /api/jobs/{'{id}'}</p>
-              <input
-                className="input"
-                placeholder="Job ID to update"
-                value={updateJobId}
-                onChange={(event) => setUpdateJobId(event.target.value)}
-              />
-              <button type="submit" className="btn btn-dark">
-                Update Job Using Form Data
-              </button>
-            </form>
+          <details className="disclosure mt-5">
+            <summary>Manage existing jobs</summary>
+            <div className="grid gap-3 md:grid-cols-2">
+              <form className="item-card grid gap-3" onSubmit={updateJob}>
+                <p className="text-sm font-semibold text-slate-700">Edit a job</p>
+                <p className="field-hint">Use the fields above for the new details.</p>
+                <input
+                  className="input"
+                  placeholder="Job ID to update"
+                  value={updateJobId}
+                  onChange={(event) => setUpdateJobId(event.target.value)}
+                />
+                <button type="submit" className="btn btn-dark">
+                  Save job changes
+                </button>
+              </form>
 
-            <form className="item-card grid gap-3" onSubmit={updateJobStatus}>
-              <p className="text-sm font-semibold text-slate-700">PATCH /api/jobs/{'{id}'}/status</p>
-              <input
-                className="input"
-                placeholder="Job ID"
-                value={statusJobId}
-                onChange={(event) => setStatusJobId(event.target.value)}
-              />
-              <select
-                className="input"
-                value={statusValue}
-                onChange={(event) => setStatusValue(event.target.value)}
-              >
-                <option value="OPEN">OPEN</option>
-                <option value="CLOSED">CLOSED</option>
-                <option value="DRAFT">DRAFT</option>
-              </select>
-              <button type="submit" className="btn btn-warning">
-                Update Status
-              </button>
-            </form>
+              <form className="item-card grid gap-3" onSubmit={updateJobStatus}>
+                <p className="text-sm font-semibold text-slate-700">Change job status</p>
+                <input
+                  className="input"
+                  placeholder="Job ID"
+                  value={statusJobId}
+                  onChange={(event) => setStatusJobId(event.target.value)}
+                />
+                <select
+                  className="input"
+                  value={statusValue}
+                  onChange={(event) => setStatusValue(event.target.value)}
+                >
+                  <option value="OPEN">OPEN</option>
+                  <option value="CLOSED">CLOSED</option>
+                  <option value="DRAFT">DRAFT</option>
+                </select>
+                <button type="submit" className="btn btn-warning">
+                  Update Status
+                </button>
+              </form>
 
-            <form className="item-card grid gap-3 md:col-span-2" onSubmit={deleteJob}>
-              <p className="text-sm font-semibold text-slate-700">DELETE /api/jobs/{'{id}'}</p>
-              <input
-                className="input"
-                placeholder="Job ID"
-                value={deleteJobId}
-                onChange={(event) => setDeleteJobId(event.target.value)}
-              />
-              <button type="submit" className="btn btn-danger">
-                Delete Job
-              </button>
-            </form>
-          </div>
+              <form className="item-card grid gap-3 md:col-span-2" onSubmit={deleteJob}>
+                <p className="text-sm font-semibold text-slate-700">Delete a job</p>
+                <input
+                  className="input"
+                  placeholder="Job ID"
+                  value={deleteJobId}
+                  onChange={(event) => setDeleteJobId(event.target.value)}
+                />
+                <button type="submit" className="btn btn-danger">
+                  Delete Job
+                </button>
+              </form>
+            </div>
+          </details>
         </SectionCard>
       ) : null}
     </div>

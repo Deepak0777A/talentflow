@@ -170,7 +170,15 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/jobapp_db
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${AUTH_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD:-manager}
+      - SERVICES_USER_SERVICE_URL=http://user-service:8082/api/users
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - MAIL_USERNAME=${MAIL_USERNAME:-}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MAIL_FROM=${MAIL_FROM:-}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
       - ADMIN_SEED_ENABLED=true
@@ -199,7 +207,9 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/jobapp_db
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${USER_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_USERNAME=${USER_DB_USER:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${USER_DB_PASSWORD:-manager}
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
       - SPRING_CLOUD_VAULT_ENABLED=false
       - SPRING_CLOUD_VAULT_FAIL_FAST=false
@@ -231,7 +241,16 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/jobapp_db
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${JOB_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_USERNAME=${JOB_DB_USER:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${JOB_DB_PASSWORD:-manager}
+      - SERVICES_COMPANY_URL=http://company-service:8084
+      - SPRING_AI_MODEL_CHAT=${SPRING_AI_MODEL_CHAT:-none}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_CHAT_MODEL=${GEMINI_CHAT_MODEL:-gemini-3.1-flash-lite}
+      - GEMINI_EMBEDDING_MODEL=${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      - GEMINI_TIMEOUT_MS=${GEMINI_TIMEOUT_MS:-20000}
+      - TALENTFLOW_VECTOR_ENABLED=${TALENTFLOW_VECTOR_ENABLED:-false}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
       - SPRING_CLOUD_VAULT_ENABLED=false
@@ -263,7 +282,9 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/jobapp_db
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${COMPANY_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_USERNAME=${COMPANY_DB_USER:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${COMPANY_DB_PASSWORD:-manager}
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
       - SPRING_CLOUD_VAULT_ENABLED=false
       - SPRING_CLOUD_VAULT_FAIL_FAST=false
@@ -290,7 +311,10 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/jobapp_db
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${APPLICATION_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_USERNAME=${APPLICATION_DB_USER:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${APPLICATION_DB_PASSWORD:-manager}
+      - SERVICES_JOB_URL=http://job-service:8083
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://service-registry:8761/eureka/
       - SPRING_CLOUD_VAULT_ENABLED=false
@@ -319,7 +343,9 @@ services:
     environment:
       - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0
       - JWT_SECRET=${JWT_SECRET:-default-dev-secret-key-change-in-production-32chars}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/jobapp_db
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${NOTIFICATION_DB_NAME:-${POSTGRES_DB:-jobapp_db}}
+      - SPRING_DATASOURCE_USERNAME=${NOTIFICATION_DB_USER:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${NOTIFICATION_DB_PASSWORD:-manager}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - MAIL_USERNAME=${MAIL_USERNAME:-noreply@jobportal.com}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}

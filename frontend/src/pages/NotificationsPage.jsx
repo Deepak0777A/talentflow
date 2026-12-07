@@ -6,7 +6,7 @@ import { ErrorMessage, SuccessMessage } from '../components/Message'
 import { EmptyState, ListSkeleton } from '../components/StateBlocks'
 import { useConfirm } from '../components/ConfirmDialogProvider'
 import { useAuth } from '../context/AuthContext'
-import { useJobAlertPreference } from '../hooks/useJobAlertPreference'
+import { useNotificationPreferences } from '../hooks/useNotificationPreferences'
 import { api, getErrorMessage } from '../lib/api'
 
 function asNotificationList(payload) {
@@ -30,7 +30,7 @@ export default function NotificationsPage() {
   const [success, setSuccess] = useState('')
   const queryClient = useQueryClient()
   const canManageNotifications = role === 'ADMIN' || role === 'RECRUITER'
-  const [jobAlertsEnabled] = useJobAlertPreference()
+  const { jobAlertsVisible: jobAlertsEnabled } = useNotificationPreferences()
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications', sourceFilter],
@@ -186,8 +186,8 @@ export default function NotificationsPage() {
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Notifications Module"
-        subtitle="Kafka-driven updates surfaced via notification_service."
+        page
+        title="Notifications"
         right={
           <div className="flex gap-2">
             <button
@@ -317,7 +317,7 @@ export default function NotificationsPage() {
         {canManageNotifications ? (
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <form className="item-card grid gap-3" onSubmit={createNotification}>
-              <p className="text-sm font-semibold text-slate-700">POST /api/notifications</p>
+              <p className="text-sm font-semibold text-slate-700">Send a notification</p>
               <input
                 className="input"
                 placeholder="Target User ID"
@@ -346,7 +346,7 @@ export default function NotificationsPage() {
             </form>
 
             <form className="item-card grid gap-3" onSubmit={deleteNotification}>
-              <p className="text-sm font-semibold text-slate-700">DELETE /api/notifications/{'{id}'}</p>
+              <p className="text-sm font-semibold text-slate-700">Delete a notification</p>
               <input
                 className="input"
                 placeholder="Notification ID"

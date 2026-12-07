@@ -10,9 +10,11 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Map;
+import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -61,5 +63,38 @@ class AuthIntegrationTest {
                         "role", "JOB_SEEKER"
                 ))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void refreshTokenRotatesAndLogoutRevokesTheReplacement() throws Exception {
+        String payload = objectMapper.writeValueAsString(Map.of(
+                "email", UUID.randomUUID() + "@example.test",
+                "password", "password123",
+                "role", "JOB_SEEKER"));
+        var registration = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk()).andReturn();
+        String original = objectMapper.readTree(registration.getResponse().getContentAsString())
+                .get("refreshToken").asText();
+
+        var rotation = mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON).content(refreshBody(original)))
+                .andExpect(status().isOk()).andReturn();
+        String replacement = objectMapper.readTree(rotation.getResponse().getContentAsString())
+                .get("refreshToken").asText();
+        assertThat(replacement).isNotEqualTo(original);
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON).content(refreshBody(original)))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON).content(refreshBody(replacement)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON).content(refreshBody(replacement)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private String refreshBody(String token) throws Exception {
+        return objectMapper.writeValueAsString(Map.of("refreshToken", token));
     }
 }

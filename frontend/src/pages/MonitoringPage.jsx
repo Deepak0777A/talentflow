@@ -265,8 +265,9 @@ export default function MonitoringPage() {
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Admin Monitoring Dashboard"
-        subtitle="Service health, runtime metrics, and customizable observability widgets for local operations."
+        page
+        title="Service monitoring"
+        subtitle="Live service health and performance."
         right={
           <div className="flex items-center gap-2">
             <a

@@ -2,6 +2,7 @@ package org.omnaphade.job_service.dtos;
 
 import lombok.*;
 import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Data
@@ -19,6 +20,7 @@ public class JobResponseDTO {
     private double maxSalary;
     private String jobType;
     private int experienceRequired;
+    private Instant applicationDeadline;
     private String status;
     private LocalDateTime createdAt;
     private List<String> skills;

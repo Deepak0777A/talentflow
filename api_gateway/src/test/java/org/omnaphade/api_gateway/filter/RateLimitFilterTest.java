@@ -12,10 +12,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.omnaphade.api_gateway.config.RateLimiterConfiguration;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.Duration;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -119,9 +121,11 @@ class RateLimitFilterTest {
     }
 
     @Test
-    void xForwardedForHeader_isUsedOverRemoteAddr() throws Exception {
+    void xForwardedForHeader_isUsedOnlyForTrustedPeers() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/jobs");
+        when(request.getRemoteAddr()).thenReturn("10.0.0.1");
         when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.5, 10.0.0.1");
+        ReflectionTestUtils.setField(filter, "trustedProxies", Set.of("10.0.0.1"));
         StringWriter body = new StringWriter();
         when(response.getWriter()).thenReturn(new PrintWriter(body));
 
@@ -131,6 +135,6 @@ class RateLimitFilterTest {
 
         verify(filterChain, times(2)).doFilter(request, response);
         verify(response).setStatus(429);
-        verify(request, never()).getRemoteAddr();
+        verify(request, times(3)).getRemoteAddr();
     }
 }

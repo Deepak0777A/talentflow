@@ -1,4 +1,4 @@
-# Job Portal — Local Startup Guide
+# TalentFlow — Local Startup Guide
 
 ## Prerequisites
 
@@ -173,3 +173,25 @@ PowerShell scripts are available in the scripts folder for localhost productivit
 - `./scripts/simulate-failure.ps1` - stop/start selected dependencies for failure drills
 
 See `API_DOCS.md` for full endpoint reference.
+
+## Optional Gemini features
+
+Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
+In IntelliJ, add these environment variables to the `JobServiceApplication`
+run configuration and restart that service.
+
+```text
+SPRING_AI_MODEL_CHAT=google-genai
+GEMINI_API_KEY=<your key>
+```
+
+As a recruiter or admin, open **Jobs → Post a job**, enter a title, and select
+**Draft with Gemini**. Review and edit the description before you publish.
+Candidates can use **Career assistant** and request interview practice from an
+open listing. Model overrides and pgvector setup are in [AI architecture](docs/AI_ARCHITECTURE.md).
+
+## Optional SMTP delivery
+
+Set `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`, `MAIL_USERNAME`, and `MAIL_PASSWORD`
+in the Auth Service environment. The sign-in screen accepts the single-use code
+delivered by email.

@@ -69,7 +69,7 @@ class CompanyServiceImplTest {
         when(companyRepository.existsByName("Acme Corp")).thenReturn(false);
         when(companyRepository.save(any(Company.class))).thenReturn(savedCompany());
 
-        CompanyResponseDTO result = companyService.createCompany(sampleCreateDTO());
+        CompanyResponseDTO result = companyService.createCompany(sampleCreateDTO(), 1L);
 
         ArgumentCaptor<Company> captor = ArgumentCaptor.forClass(Company.class);
         verify(companyRepository).save(captor.capture());
@@ -81,7 +81,7 @@ class CompanyServiceImplTest {
     void createCompany_whenNameAlreadyTaken_throwsDuplicateResourceException() {
         when(companyRepository.existsByName("Acme Corp")).thenReturn(true);
 
-        assertThatThrownBy(() -> companyService.createCompany(sampleCreateDTO()))
+        assertThatThrownBy(() -> companyService.createCompany(sampleCreateDTO(), 1L))
                 .isInstanceOf(DuplicateResourceException.class)
                 .hasMessageContaining("Acme Corp");
 

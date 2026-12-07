@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import SectionCard from '../components/SectionCard'
 import { ErrorMessage, SuccessMessage } from '../components/Message'
 import { useToast } from '../components/ToastProvider'
 import { useAuth } from '../context/AuthContext'
@@ -27,28 +26,26 @@ function resolveDestination(role) {
 }
 
 function ModeToggle({ mode, allowSelfRegister, onSelectMode }) {
+  if (!allowSelfRegister) return null
+
   return (
-    <div className="mb-4 flex gap-2">
+    <div className="choice-group mb-5" role="group" aria-label="Account actions">
       <button
         type="button"
         onClick={() => onSelectMode('login')}
-        className={`rounded-full px-4 py-2 text-sm font-bold ${
-          mode === 'login' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
-        }`}
+        aria-pressed={mode === 'login'}
+        className="choice-option flex-1"
       >
-        Login
+        Sign in
       </button>
-      {allowSelfRegister ? (
-        <button
-          type="button"
-          onClick={() => onSelectMode('register')}
-          className={`rounded-full px-4 py-2 text-sm font-bold ${
-            mode === 'register' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
-          }`}
-        >
-          Register
-        </button>
-      ) : null}
+      <button
+        type="button"
+        onClick={() => onSelectMode('register')}
+        aria-pressed={mode === 'register'}
+        className="choice-option flex-1"
+      >
+        Create account
+      </button>
     </div>
   )
 }
@@ -68,49 +65,53 @@ function LoginForm({
 }) {
   return (
     <form className="mt-4 grid gap-3" onSubmit={onSubmit}>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {loginTracks.map((track) => (
-          <button
-            key={track.key}
-            type="button"
-            onClick={() => onChangeTrack(track.key)}
-            className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
-              loginTrack === track.key
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            {track.label} Login
-          </button>
-        ))}
-      </div>
+      <fieldset>
+        <legend className="field-label">Account type</legend>
+        <div className="choice-group">
+          {loginTracks.map((track) => (
+            <button
+              key={track.key}
+              type="button"
+              onClick={() => onChangeTrack(track.key)}
+              aria-pressed={loginTrack === track.key}
+              aria-label={`${track.label} Login`}
+              className="choice-option flex-1"
+            >
+              {track.label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
-      <p className="text-xs text-slate-500">
-        Employer accounts map to RECRUITER role, Candidate accounts map to JOB_SEEKER role.
-      </p>
-
-      <input
-        className="input"
-        placeholder="Email"
-        type="email"
-        required
-        value={loginData.email}
-        onChange={(event) => onChangeEmail(event.target.value)}
-      />
+      <label>
+        <span className="field-label">Email address</span>
+        <input
+          className="input"
+          placeholder="you@example.com"
+          type="email"
+          autoComplete="email"
+          required
+          value={loginData.email}
+          onChange={(event) => onChangeEmail(event.target.value)}
+        />
+      </label>
       {fieldErrors.email ? <p className="text-xs font-semibold text-rose-700">{fieldErrors.email}</p> : null}
-      <input
-        className="input"
-        placeholder="Password"
-        type="password"
-        required
-        value={loginData.password}
-        onChange={(event) => onChangePassword(event.target.value)}
-      />
+      <label>
+        <span className="field-label">Password</span>
+        <input
+          className="input"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={loginData.password}
+          onChange={(event) => onChangePassword(event.target.value)}
+        />
+      </label>
       {fieldErrors.password ? <p className="text-xs font-semibold text-rose-700">{fieldErrors.password}</p> : null}
       <button
         type="button"
         onClick={onForgotPassword}
-        className="-mt-1 justify-self-end text-xs font-semibold text-indigo-600 hover:underline"
+        className="justify-self-end text-sm font-semibold text-indigo-600 hover:underline"
       >
         Forgot password?
       </button>
@@ -124,9 +125,9 @@ function LoginForm({
       <button
         type="button"
         onClick={onRefreshToken}
-        className="btn btn-secondary"
+        className="justify-self-center py-1 text-sm text-slate-600 hover:underline"
       >
-        Refresh Session Token
+        Restore existing session
       </button>
     </form>
   )
@@ -144,7 +145,7 @@ function ResetPasswordForm({ onDone }) {
     event.preventDefault()
     try {
       await run(() => api.post('/api/auth/password-reset/request', { email }), {
-        successMessage: "If that email exists, a reset token has been generated.",
+        successMessage: 'If an account matches, check your inbox for a reset code.',
       })
       setStep('confirm')
     } catch {
@@ -173,7 +174,6 @@ function ResetPasswordForm({ onDone }) {
 
   return (
     <div className="mt-4 grid gap-3">
-      <p className="text-sm font-semibold text-slate-700">Reset your password</p>
       <ErrorMessage text={error} />
       <SuccessMessage text={success} />
 
@@ -181,14 +181,16 @@ function ResetPasswordForm({ onDone }) {
         <form className="grid gap-3" onSubmit={onRequestReset}>
           <input
             className="input"
-            placeholder="Account email"
+            aria-label="Account email"
+            placeholder="Email address"
             type="email"
+            autoComplete="email"
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
           <button type="submit" disabled={loading} className="btn btn-primary">
-            {loading ? 'Sending...' : 'Send reset instructions'}
+            {loading ? 'Requesting…' : 'Email a reset code'}
           </button>
           <button type="button" onClick={() => setStep('confirm')} className="btn btn-secondary btn-sm">
             I already have a reset token
@@ -196,13 +198,10 @@ function ResetPasswordForm({ onDone }) {
         </form>
       ) : (
         <form className="grid gap-3" onSubmit={onConfirmReset}>
-          <p className="field-hint -mt-1">
-            No email service is wired up in this local environment &mdash; the reset token is written to the
-            auth_service application logs (<code>Password reset token for &lt;email&gt;: ...</code>), not sent
-            anywhere. Copy it from there.
-          </p>
+          <p className="field-hint">Enter the code from your password reset email.</p>
           <input
             className="input"
+            aria-label="Reset token"
             placeholder="Reset token"
             required
             value={token}
@@ -210,16 +209,20 @@ function ResetPasswordForm({ onDone }) {
           />
           <input
             className="input"
+            aria-label="New password"
             placeholder="New password"
             type="password"
+            autoComplete="new-password"
             required
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
           />
           <input
             className="input"
+            aria-label="Confirm new password"
             placeholder="Confirm new password"
             type="password"
+            autoComplete="new-password"
             required
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
@@ -234,7 +237,7 @@ function ResetPasswordForm({ onDone }) {
       )}
 
       <button type="button" onClick={onDone} className="text-xs font-semibold text-slate-500 hover:underline">
-        &larr; Back to login
+        &larr; Back to sign in
       </button>
     </div>
   )
@@ -243,32 +246,42 @@ function ResetPasswordForm({ onDone }) {
 function RegisterForm({ loading, registerData, fieldErrors, onChangeRegister, onSubmit }) {
   return (
     <form className="mt-4 grid gap-3" onSubmit={onSubmit}>
-      <input
-        className="input"
-        placeholder="Email"
-        type="email"
-        required
-        value={registerData.email}
-        onChange={(event) => onChangeRegister({ email: event.target.value })}
-      />
+      <label>
+        <span className="field-label">Email address</span>
+        <input
+          className="input"
+          placeholder="you@example.com"
+          type="email"
+          autoComplete="email"
+          required
+          value={registerData.email}
+          onChange={(event) => onChangeRegister({ email: event.target.value })}
+        />
+      </label>
       {fieldErrors.email ? <p className="text-xs font-semibold text-rose-700">{fieldErrors.email}</p> : null}
-      <input
-        className="input"
-        placeholder="Password"
-        type="password"
-        required
-        value={registerData.password}
-        onChange={(event) => onChangeRegister({ password: event.target.value })}
-      />
+      <label>
+        <span className="field-label">Password</span>
+        <input
+          className="input"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={registerData.password}
+          onChange={(event) => onChangeRegister({ password: event.target.value })}
+        />
+      </label>
       {fieldErrors.password ? <p className="text-xs font-semibold text-rose-700">{fieldErrors.password}</p> : null}
-      <select
-        className="input"
-        value={registerData.role}
-        onChange={(event) => onChangeRegister({ role: event.target.value })}
-      >
-        <option value="JOB_SEEKER">JOB_SEEKER</option>
-        <option value="RECRUITER">RECRUITER</option>
-      </select>
+      <label>
+        <span className="field-label">Account type</span>
+        <select
+          className="input"
+          value={registerData.role}
+          onChange={(event) => onChangeRegister({ role: event.target.value })}
+        >
+          <option value="JOB_SEEKER">Candidate</option>
+          <option value="RECRUITER">Employer</option>
+        </select>
+      </label>
       {fieldErrors.role ? <p className="text-xs font-semibold text-rose-700">{fieldErrors.role}</p> : null}
       <button
         type="submit"
@@ -412,114 +425,64 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.05fr_1fr] lg:items-stretch">
-      <div className="relative isolate hidden overflow-hidden rounded-[2rem] bg-[linear-gradient(155deg,#0b0e21,#171b3a_45%,#312e81_85%,#4c1d95)] p-10 text-white shadow-[0_30px_70px_-30px_rgba(30,27,75,0.7)] lg:flex lg:flex-col lg:justify-between">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-40"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 15% 20%, rgba(129,140,248,0.5), transparent 45%), radial-gradient(circle at 85% 0%, rgba(56,189,248,0.35), transparent 40%), radial-gradient(circle at 90% 90%, rgba(244,114,182,0.3), transparent 45%)',
-          }}
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.15]"
-          style={{
-            backgroundImage: 'radial-gradient(rgba(255,255,255,0.6) 1px, transparent 1px)',
-            backgroundSize: '22px 22px',
-          }}
-        />
-
-        <div className="relative">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-indigo-100 backdrop-blur">
-            Internal Operations Portal
-          </span>
-          <h1 className="nav-title mt-6 text-4xl font-black leading-tight tracking-tight">
-            Job Portal
-            <br />
-            Control Deck
-          </h1>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-indigo-100/80">
-            One command surface for candidates, employers, and admins across the auth, job, company,
-            application, and notification microservices.
-          </p>
-        </div>
-
-        <div className="relative mt-10 grid gap-3">
-          {[
-            { label: 'Candidates', hint: 'Search, save, and apply to live openings' },
-            { label: 'Employers', hint: 'Publish roles and manage applicant pipelines' },
-            { label: 'Admins', hint: 'Observe service health and manage accounts' },
-          ].map((item) => (
-            <div key={item.label} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-fuchsia-400 text-[11px] font-black text-indigo-950">
-                ✓
-              </span>
-              <div>
-                <p className="text-sm font-bold text-white">{item.label}</p>
-                <p className="text-xs text-indigo-100/70">{item.hint}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+    <div className="mx-auto max-w-md sm:pt-8">
+      <div className="mb-6 text-center">
+        <h1 className="page-title">
+          {showResetFlow ? 'Reset your password' : mode === 'register' ? 'Create your account' : 'Welcome back'}
+        </h1>
+        {!showResetFlow && mode === 'login' ? (
+          <p className="mt-2 text-sm text-slate-600">Sign in to TalentFlow.</p>
+        ) : null}
       </div>
 
-      <div className="flex flex-col justify-center">
-        <SectionCard title="Secure Access" subtitle="Authorized personnel only.">
-          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            <span aria-hidden>🔒</span>
-            <span>This portal is restricted. Use organization-provided credentials.</span>
-          </div>
+      <div className="card p-5 sm:p-7">
+        {showResetFlow ? (
+          <ResetPasswordForm onDone={() => setShowResetFlow(false)} />
+        ) : (
+          <>
+            <ModeToggle mode={mode} allowSelfRegister={allowSelfRegister} onSelectMode={setMode} />
 
-          {showResetFlow ? (
-            <ResetPasswordForm onDone={() => setShowResetFlow(false)} />
-          ) : (
-            <>
-              <ModeToggle mode={mode} allowSelfRegister={allowSelfRegister} onSelectMode={setMode} />
+            <ErrorMessage text={error} />
+            <SuccessMessage text={success} />
 
-              <ErrorMessage text={error} />
-              <SuccessMessage text={success} />
+            {mode === 'login' || !allowSelfRegister ? (
+              <LoginForm
+                loading={loading}
+                loginTrack={loginTrack}
+                loginData={loginData}
+                selectedTrack={selectedTrack}
+                fieldErrors={fieldErrors}
+                onChangeTrack={setLoginTrack}
+                onChangeEmail={handleLoginEmailChange}
+                onChangePassword={handleLoginPasswordChange}
+                onSubmit={onLogin}
+                onRefreshToken={onRefreshToken}
+                onForgotPassword={() => setShowResetFlow(true)}
+              />
+            ) : (
+              <RegisterForm
+                loading={loading}
+                registerData={registerData}
+                fieldErrors={fieldErrors}
+                onChangeRegister={handleRegisterChange}
+                onSubmit={onRegister}
+              />
+            )}
 
-              {mode === 'login' || !allowSelfRegister ? (
-                <LoginForm
-                  loading={loading}
-                  loginTrack={loginTrack}
-                  loginData={loginData}
-                  selectedTrack={selectedTrack}
-                  fieldErrors={fieldErrors}
-                  onChangeTrack={setLoginTrack}
-                  onChangeEmail={handleLoginEmailChange}
-                  onChangePassword={handleLoginPasswordChange}
-                  onSubmit={onLogin}
-                  onRefreshToken={onRefreshToken}
-                  onForgotPassword={() => setShowResetFlow(true)}
-                />
-              ) : (
-                <RegisterForm
-                  loading={loading}
-                  registerData={registerData}
-                  fieldErrors={fieldErrors}
-                  onChangeRegister={handleRegisterChange}
-                  onSubmit={onRegister}
-                />
-              )}
+            {allowSelfRegister && mode === 'login' && showRegisterAssist ? (
+              <RegisterAssist
+                onRegisterAsCandidate={() => beginRegister('JOB_SEEKER')}
+                onRegisterAsEmployer={() => beginRegister('RECRUITER')}
+              />
+            ) : null}
 
-              {allowSelfRegister && mode === 'login' && showRegisterAssist ? (
-                <RegisterAssist
-                  onRegisterAsCandidate={() => beginRegister('JOB_SEEKER')}
-                  onRegisterAsEmployer={() => beginRegister('RECRUITER')}
-                />
-              ) : null}
-
-              {!allowSelfRegister ? (
-                <p className="mt-4 text-xs text-slate-500">
-                  Account creation is disabled in this environment. Contact an administrator.
-                </p>
-              ) : null}
-            </>
-          )}
-        </SectionCard>
+            {!allowSelfRegister ? (
+              <p className="mt-4 text-center text-sm text-slate-600">
+                This portal is restricted. Use organization-provided credentials.
+              </p>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   )

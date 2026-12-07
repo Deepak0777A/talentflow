@@ -9,6 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.omnaphade.api_gateway.config.RateLimiterConfiguration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.lang.NonNull;
@@ -25,11 +26,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Set<String> STRICT_PATHS = Set.of(
             "/api/auth/login",
-            "/api/auth/register"
+            "/api/auth/register",
+            "/api/auth/password-reset/request",
+            "/api/auth/password-reset/confirm",
+            "/api/auth/refresh"
     );
 
     private final RateLimiterRegistry rateLimiterRegistry;
     private final MeterRegistry meterRegistry;
+    @Value("${rate-limit.trusted-proxy-addresses:}")
+    private Set<String> trustedProxies = Set.of();
 
     public RateLimitFilter(RateLimiterRegistry rateLimiterRegistry, MeterRegistry meterRegistry) {
         this.rateLimiterRegistry = rateLimiterRegistry;
@@ -73,10 +79,23 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String resolveClientKey(HttpServletRequest request) {
+        String peer = request.getRemoteAddr();
+        if (peer == null) {
+            return "unknown";
+        }
+        if (!trustedProxies.contains(peer)) {
+            return peer;
+        }
         String forwardedFor = request.getHeader("X-Forwarded-For");
         if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
+            String[] chain = forwardedFor.split(",");
+            for (int i = chain.length - 1; i >= 0; i--) {
+                String address = chain[i].trim();
+                if (!address.isBlank() && !trustedProxies.contains(address)) {
+                    return address;
+                }
+            }
         }
-        return request.getRemoteAddr();
+        return peer;
     }
 }

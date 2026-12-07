@@ -1,96 +1,68 @@
 import { Link } from 'react-router-dom'
-import SectionCard from '../components/SectionCard'
 import { useAuth } from '../context/AuthContext'
 
-const endpoints = [
-  { name: 'Auth', port: 8081 },
-  { name: 'User', port: 8082 },
-  { name: 'Job', port: 8083 },
-  { name: 'Company', port: 8084 },
-  { name: 'Application', port: 8085 },
-  { name: 'Notification', port: 8086 },
-]
-
-const quickLinksByRole = {
-  JOB_SEEKER: [
-    { to: '/jobs', label: 'Browse jobs', hint: 'Search & save openings' },
-    { to: '/applications', label: 'My applications', hint: 'Track status & resumes' },
-    { to: '/profile', label: 'Update profile', hint: 'Skills, headline, avatar' },
-  ],
-  RECRUITER: [
-    { to: '/jobs', label: 'Post a job', hint: 'Publish new openings' },
-    { to: '/companies', label: 'Manage company', hint: 'Recruiters & details' },
-    { to: '/applications', label: 'Review applicants', hint: 'Shortlist & hire' },
-  ],
-  ADMIN: [
-    { to: '/monitoring', label: 'Monitoring', hint: 'Live service health' },
-    { to: '/companies', label: 'Companies', hint: 'Oversee org records' },
-    { to: '/profile', label: 'User ops', hint: 'Password & account admin' },
-  ],
+const dashboardByRole = {
+  JOB_SEEKER: {
+    title: 'Find your next job',
+    description: 'Search for openings, save the ones you like, and track your applications.',
+    primary: { to: '/jobs', label: 'Browse jobs' },
+    links: [
+      { to: '/applications', label: 'My applications', description: 'Check your status and manage résumés.' },
+      { to: '/profile', label: 'My profile', description: 'Update your experience, skills, and preferences.' },
+      { to: '/notifications', label: 'Notifications', description: 'See updates on your applications.' },
+    ],
+  },
+  RECRUITER: {
+    title: 'Hire for your team',
+    description: 'Publish open roles and review candidates as they apply.',
+    primary: { to: '/jobs#post-job', label: 'Post a job' },
+    links: [
+      { to: '/jobs', label: 'Job listings', description: 'Review and update existing postings.' },
+      { to: '/applications', label: 'Review applicants', description: 'Check applications and update their status.' },
+      { to: '/companies', label: 'Manage companies', description: 'Update company details and recruiter memberships.' },
+    ],
+  },
+  ADMIN: {
+    title: 'Manage TalentFlow',
+    description: 'Check service health and manage the companies and accounts on the platform.',
+    primary: { to: '/monitoring', label: 'Open monitoring' },
+    links: [
+      { to: '/profile#account-management', label: 'Manage accounts', description: 'Look up accounts and update access.' },
+      { to: '/companies', label: 'Companies', description: 'Review companies and their recruiters.' },
+      { to: '/jobs', label: 'Job listings', description: 'Review and manage postings.' },
+    ],
+  },
 }
 
 export default function DashboardPage() {
-  const { user, role } = useAuth()
-  const quickLinks = quickLinksByRole[role] || quickLinksByRole.JOB_SEEKER
+  const { role } = useAuth()
+  const { title, description, primary, links } = dashboardByRole[role] || dashboardByRole.JOB_SEEKER
 
   return (
-    <div className="space-y-6">
-      <SectionCard
-        title="Operations Overview"
-        subtitle="Private control surface aligned to your Job Portal microservice architecture."
-      >
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="tile-brand">
-            <p className="eyebrow text-indigo-200">Active Identity</p>
-            <p className="mt-2 truncate text-lg font-black">{user?.email}</p>
-            <p className="text-sm text-indigo-200">Role: {role}</p>
-          </div>
-          <div className="tile-amber">
-            <p className="eyebrow text-amber-700">Gateway Endpoint</p>
-            <p className="mt-2 text-sm font-bold text-amber-900">http://localhost:8080/api</p>
-            <p className="text-xs text-amber-800">Centralized ingress for all service calls</p>
-          </div>
-          <div className="tile-cyan">
-            <p className="eyebrow text-cyan-700">Managed Domains</p>
-            <p className="text-gradient-brand mt-2 text-3xl font-black">6</p>
-            <p className="text-xs text-cyan-900/80">Auth, User, Job, Company, Application, Notification</p>
-          </div>
-        </div>
-      </SectionCard>
+    <div className="space-y-8">
+      <section className="welcome-panel px-6 py-10 sm:px-10 sm:py-14">
+        <h1 className="page-title">{title}</h1>
+        <p className="mt-3 max-w-lg leading-relaxed text-slate-600">{description}</p>
+        <Link to={primary.to} className="btn btn-primary mt-6">
+          {primary.label}
+          <span aria-hidden="true">&rarr;</span>
+        </Link>
+      </section>
 
-      <SectionCard title="Quick Actions" subtitle="Shortcuts tailored to your current role.">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {quickLinks.map((link) => (
-            <Link key={link.to} to={link.to} className="item-card group flex flex-col justify-between">
+      <section aria-labelledby="dashboard-shortcuts">
+        <h2 id="dashboard-shortcuts" className="section-title mb-4">Quick actions</h2>
+        <div className="grid gap-3 md:grid-cols-3">
+          {links.map((item) => (
+            <Link key={item.to} to={item.to} className="item-card dashboard-link flex items-start justify-between gap-4 sm:p-5">
               <div>
-                <p className="font-bold text-slate-900 group-hover:text-indigo-600">{link.label}</p>
-                <p className="mt-1 text-sm text-slate-500">{link.hint}</p>
+                <h3 className="font-semibold">{item.label}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">{item.description}</p>
               </div>
-              <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-indigo-600">
-                <span>Open</span>
-                <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
-                  →
-                </span>
-              </span>
+              <span aria-hidden="true" className="text-indigo-600">&rarr;</span>
             </Link>
           ))}
         </div>
-      </SectionCard>
-
-      <SectionCard title="Service Inventory" subtitle="Health-check map for local and staging verification.">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {endpoints.map((item) => (
-            <article key={item.name} className="item-card-compact">
-              <div className="flex items-center justify-between">
-                <p className="font-bold text-slate-900">{item.name} Service</p>
-                <span className="badge badge-neutral">:{item.port}</span>
-              </div>
-              <p className="mt-1 text-sm text-slate-600">http://localhost:{item.port}</p>
-              <p className="text-xs text-slate-500">/actuator/health</p>
-            </article>
-          ))}
-        </div>
-      </SectionCard>
+      </section>
     </div>
   )
 }

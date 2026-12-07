@@ -10,6 +10,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.Collections;
 import java.util.Map;
+import java.time.Duration;
 
 @Component
 public class UserServiceClient {
@@ -25,7 +26,7 @@ public class UserServiceClient {
 
     // Example: create user profile
     @CircuitBreaker(name = "userServiceCall", fallbackMethod = "createUserProfileFallback")
-    public void createUserProfile(Long userId, String headline, String summary) {
+    public void createUserProfile(Long userId, String headline, String summary, String accessToken) {
         Map<String, Object> payload = Map.of(
                 "userId", userId,
                 "headline", headline,
@@ -35,14 +36,15 @@ public class UserServiceClient {
         webClient.post()
                 .uri("/{userId}/profile", userId)
                 .contentType(MediaType.APPLICATION_JSON)
+                .headers(headers -> headers.setBearerAuth(accessToken))
                 .bodyValue(payload)
                 .retrieve()
                 .bodyToMono(Void.class)
-                .block();
+                .block(Duration.ofSeconds(3));
     }
 
-    public void createUserProfileFallback(Long userId, String headline, String summary, Exception ex) {
-        log.warn("Circuit breaker open - user profile creation skipped for userId={}: {}", userId, ex.getMessage());
+    public void createUserProfileFallback(Long userId, String headline, String summary, String accessToken, Throwable ex) {
+        log.warn("User profile provisioning failed");
     }
 
     // Example: get user profile
@@ -52,11 +54,11 @@ public class UserServiceClient {
                 .uri("/{userId}/profile", userId)
                 .retrieve()
                 .bodyToMono(Map.class)
-                .block();
+                .block(Duration.ofSeconds(3));
     }
 
     public Map<String, Object> getUserProfileFallback(Long userId, Exception ex) {
-        log.warn("Circuit breaker open - get user profile skipped for userId={}: {}", userId, ex.getMessage());
+        log.warn("User profile lookup failed");
         return Collections.emptyMap();
     }
 
@@ -66,10 +68,10 @@ public class UserServiceClient {
                 .uri("/{userId}/profile", userId)
                 .retrieve()
                 .bodyToMono(Void.class)
-                .block();
+                .block(Duration.ofSeconds(3));
     }
 
     public void deleteUserProfileFallback(Long userId, Exception ex) {
-        log.warn("Circuit breaker open - user profile deletion skipped for userId={}: {}", userId, ex.getMessage());
+        log.warn("User profile deletion failed");
     }
 }

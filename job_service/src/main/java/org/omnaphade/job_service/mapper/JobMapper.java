@@ -22,6 +22,7 @@ public class JobMapper {
         dto.setMaxSalary(job.getSalaryMax());
         dto.setJobType(job.getJobType());
         dto.setExperienceRequired(job.getExperienceRequired());
+        dto.setApplicationDeadline(job.getApplicationDeadline());
         dto.setStatus(job.getStatus().name());
         dto.setCreatedAt(job.getCreatedAt());
         dto.setSource(job.getSource() != null ? job.getSource().name() : null);
@@ -43,6 +44,7 @@ public class JobMapper {
         job.setSalaryMax(dto.getMaxSalary());
         job.setJobType(dto.getJobType());
         job.setExperienceRequired(dto.getExperienceRequired());
+        job.setApplicationDeadline(dto.getApplicationDeadline());
 
         return job;
     }

@@ -5,6 +5,8 @@ import lombok.RequiredArgsConstructor;
 import org.omnaphade.application_service.dtos.ApplicationCreateDTO;
 import org.omnaphade.application_service.dtos.ApplicationResponseDTO;
 import org.omnaphade.application_service.entities.ApplicationStatus;
+import org.omnaphade.application_service.entities.ApplicationStageChange;
+import org.omnaphade.application_service.service.ApplicationAccess;
 import org.omnaphade.application_service.service.IApplicationService;
 import org.omnaphade.application_service.storage.FileStorageService;
 import org.springframework.core.io.Resource;
@@ -27,19 +29,23 @@ public class ApplicationController {
 
     private final IApplicationService applicationService;
     private final FileStorageService fileStorageService;
+    private final ApplicationAccess access;
 
     @PostMapping
     @PreAuthorize("hasRole('JOB_SEEKER')")
     public ResponseEntity<ApplicationResponseDTO> applyForJob(
             @Valid @RequestBody ApplicationCreateDTO dto,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             Authentication auth) {
+        access.requireAvailableJob(dto.getJobId(), authorization);
         dto.setUserId(Long.parseLong(auth.getName()));
         return ResponseEntity.status(HttpStatus.CREATED).body(applicationService.applyForJob(dto));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApplicationResponseDTO> getApplicationById(@PathVariable Long id) {
-        return ResponseEntity.ok(applicationService.getApplicationById(id));
+    public ResponseEntity<ApplicationResponseDTO> getApplicationById(@PathVariable Long id,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Authentication auth) {
+        return ResponseEntity.ok(authorizedApplication(id, authorization, auth));
     }
 
     @GetMapping("/my")
@@ -51,7 +57,9 @@ public class ApplicationController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
-    public ResponseEntity<List<ApplicationResponseDTO>> getApplicationsByJob(@RequestParam Long jobId) {
+    public ResponseEntity<List<ApplicationResponseDTO>> getApplicationsByJob(@RequestParam Long jobId,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        access.requireRecruitmentAccess(jobId, authorization);
         return ResponseEntity.ok(applicationService.getApplicationsByJob(jobId));
     }
 
@@ -59,8 +67,18 @@ public class ApplicationController {
     @PreAuthorize("hasAnyRole('RECRUITER', 'ADMIN')")
     public ResponseEntity<ApplicationResponseDTO> updateStatus(
             @PathVariable Long id,
-            @RequestParam ApplicationStatus status) {
-        return ResponseEntity.ok(applicationService.updateStatus(id, status));
+            @RequestParam ApplicationStatus status,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
+            Authentication auth) {
+        access.requireRecruitmentAccess(applicationService.getApplicationById(id).getJobId(), authorization);
+        return ResponseEntity.ok(applicationService.updateStatus(id, status, Long.valueOf(auth.getName())));
+    }
+
+    @GetMapping("/{id}/history")
+    public ResponseEntity<List<ApplicationStageChange>> history(@PathVariable Long id,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Authentication auth) {
+        authorizedApplication(id, authorization, auth);
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(applicationService.getStageHistory(id));
     }
 
     @PatchMapping("/{id}/withdraw")
@@ -82,16 +100,22 @@ public class ApplicationController {
     }
 
     @GetMapping("/{id}/resume")
-    public ResponseEntity<Resource> downloadResume(@PathVariable Long id, Authentication auth) {
-        Long userId = Long.parseLong(auth.getName());
-        boolean privileged = auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_RECRUITER") || a.getAuthority().equals("ROLE_ADMIN"));
-        String path = applicationService.getResumePath(id, userId, privileged);
+    public ResponseEntity<Resource> downloadResume(@PathVariable Long id,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, Authentication auth) {
+        authorizedApplication(id, authorization, auth);
+        String path = applicationService.getResumePath(id, Long.valueOf(auth.getName()), true);
         Resource resource = fileStorageService.loadAsResource(path);
         String filename = Paths.get(path).getFileName().toString();
         return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(resource);
+    }
+
+    private ApplicationResponseDTO authorizedApplication(Long id, String authorization, Authentication auth) {
+        ApplicationResponseDTO application = applicationService.getApplicationById(id);
+        access.requireReadAccess(application, auth, authorization);
+        return application;
     }
 }

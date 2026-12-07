@@ -3,6 +3,7 @@ package org.omnaphade.job_service.entities;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "jobs", uniqueConstraints = @UniqueConstraint(name = "uk_jobs_source_external_id", columnNames = {"source", "externalId"}))
@@ -33,6 +34,7 @@ public class Job {
     private String jobType;
 
     private int experienceRequired;
+    private Instant applicationDeadline;
 
     @Enumerated(EnumType.STRING)
     @Builder.Default

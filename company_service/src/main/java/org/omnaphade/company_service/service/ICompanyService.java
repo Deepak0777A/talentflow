@@ -7,7 +7,8 @@ import org.omnaphade.company_service.dtos.RecruiterDTO;
 import java.util.List;
 
 public interface ICompanyService {
-    CompanyResponseDTO createCompany(CompanyCreateDTO dto);
+    CompanyResponseDTO createCompany(CompanyCreateDTO dto, Long ownerUserId);
+    void assignOwner(Long companyId, Long ownerUserId);
     CompanyResponseDTO getCompanyById(Long id);
     List<CompanyResponseDTO> getAllCompanies();
     CompanyResponseDTO updateCompany(Long id, CompanyCreateDTO dto);

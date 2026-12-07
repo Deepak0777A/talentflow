@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -23,6 +24,8 @@ import java.util.Map;
 @RequestMapping("/api/users")
 public class UserController {
 
+    private static final String SELF_OR_ADMIN = "authentication.name == #userId.toString() or hasRole('ADMIN')";
+
     private final IUserService userService;
     private final FileStorageService fileStorageService;
 
@@ -32,16 +35,19 @@ public class UserController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<ProfileResponseDTO> getAllUsers() {
         return userService.getAllUsers();
     }
 
     @GetMapping("/{userId}/profile")
+    @PreAuthorize(SELF_OR_ADMIN)
     public ProfileResponseDTO getUserProfile(@PathVariable Long userId) {
         return userService.getUserProfile(userId);
     }
 
     @PostMapping("/{userId}/profile")
+    @PreAuthorize(SELF_OR_ADMIN)
     public ResponseEntity<ProfileResponseDTO> createUserProfile(
             @PathVariable Long userId,
             @Valid @RequestBody ProfileCreateDTO profileCreateDTO) {
@@ -50,6 +56,7 @@ public class UserController {
     }
 
     @PutMapping("/{userId}/profile")
+    @PreAuthorize(SELF_OR_ADMIN)
     public ProfileResponseDTO updateUserProfile(
             @PathVariable Long userId,
             @Valid @RequestBody ProfileCreateDTO profileCreateDTO) {
@@ -57,23 +64,27 @@ public class UserController {
     }
 
     @GetMapping("/{userId}/skills")
+    @PreAuthorize(SELF_OR_ADMIN)
     public List<SkillDTO> getUserSkills(@PathVariable Long userId) {
         return userService.getUserSkills(userId);
     }
 
     @PostMapping("/{userId}/skills")
+    @PreAuthorize(SELF_OR_ADMIN)
     public ResponseEntity<SkillDTO> addSkillToUser(@PathVariable Long userId,
                                                     @RequestBody UserSkillDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(userService.addSkill(userId, dto));
     }
 
     @DeleteMapping("/{userId}/skills/{skillId}")
+    @PreAuthorize(SELF_OR_ADMIN)
     public void deleteSkillFromUser(@PathVariable Long userId,
                                     @PathVariable Long skillId) {
         userService.removeSkillFromUser(userId, skillId);
     }
 
     @PostMapping(value = "/{userId}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize(SELF_OR_ADMIN)
     public ProfileResponseDTO uploadAvatar(@PathVariable Long userId, @RequestParam("file") MultipartFile file) {
         return userService.uploadAvatar(userId, file);
     }

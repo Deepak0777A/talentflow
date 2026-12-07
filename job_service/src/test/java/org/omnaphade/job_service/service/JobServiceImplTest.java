@@ -149,11 +149,12 @@ class JobServiceImplTest {
 
     @Test
     void getAllJobs_appliesDefaultSortAndDirection() {
-        when(jobRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(savedJob())));
+        when(jobRepository.findByStatusNot(eq(JobStatus.DRAFT), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(savedJob())));
 
         jobService.getAllJobs(0, 20, "createdAt", "desc");
 
-        verify(jobRepository).findAll(pageableCaptor.capture());
+        verify(jobRepository).findByStatusNot(eq(JobStatus.DRAFT), pageableCaptor.capture());
         Pageable pageable = pageableCaptor.getValue();
         assertThat(pageable.getPageNumber()).isEqualTo(0);
         assertThat(pageable.getPageSize()).isEqualTo(20);
@@ -164,11 +165,11 @@ class JobServiceImplTest {
 
     @Test
     void getAllJobs_withUnknownSortField_fallsBackToCreatedAt() {
-        when(jobRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(jobRepository.findByStatusNot(eq(JobStatus.DRAFT), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
         jobService.getAllJobs(0, 20, "salary; DROP TABLE jobs", "asc");
 
-        verify(jobRepository).findAll(pageableCaptor.capture());
+        verify(jobRepository).findByStatusNot(eq(JobStatus.DRAFT), pageableCaptor.capture());
         Sort.Order order = pageableCaptor.getValue().getSort().getOrderFor("createdAt");
         assertThat(order).isNotNull();
         assertThat(order.getDirection()).isEqualTo(Sort.Direction.ASC);
@@ -176,11 +177,11 @@ class JobServiceImplTest {
 
     @Test
     void getAllJobs_withNegativePageAndSize_clampsToValidValues() {
-        when(jobRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(jobRepository.findByStatusNot(eq(JobStatus.DRAFT), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
         jobService.getAllJobs(-5, -10, "createdAt", "desc");
 
-        verify(jobRepository).findAll(pageableCaptor.capture());
+        verify(jobRepository).findByStatusNot(eq(JobStatus.DRAFT), pageableCaptor.capture());
         Pageable pageable = pageableCaptor.getValue();
         assertThat(pageable.getPageNumber()).isEqualTo(0);
         assertThat(pageable.getPageSize()).isEqualTo(1);
@@ -319,7 +320,7 @@ class JobServiceImplTest {
     @Test
     void getSavedJobs_returnsJobsForUsersSavedEntries() {
         SavedJob entry = SavedJob.builder().id(1L).userId(9L).jobId(5L).build();
-        when(savedJobRepository.findByUserId(eq(9L), any(Pageable.class)))
+        when(savedJobRepository.findVisibleByUserId(eq(9L), eq(JobStatus.DRAFT), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(entry)));
         when(jobRepository.findById(5L)).thenReturn(Optional.of(savedJob()));
 

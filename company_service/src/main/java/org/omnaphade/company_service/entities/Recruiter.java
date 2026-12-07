@@ -22,4 +22,5 @@ public class Recruiter {
     private String designation;
 
     private boolean verified;
+    private Boolean accessGranted;
 }

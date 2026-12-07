@@ -9,7 +9,7 @@ const navLinks = [
   { to: '/jobs', label: 'Jobs' },
   { to: '/companies', label: 'Companies' },
   { to: '/applications', label: 'Applications' },
-  { to: '/notifications', label: 'Notifications' },
+  { to: '/career', label: 'Career assistant', candidateOnly: true },
   { to: '/monitoring', label: 'Monitoring', adminOnly: true },
 ]
 
@@ -32,8 +32,8 @@ function getInitialTheme() {
 
 function LogoMark() {
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-700 text-sm font-black text-white shadow-[0_10px_24px_-10px_rgba(76,79,224,0.7)] transition-all duration-300 group-hover:rotate-[-6deg] group-hover:shadow-[0_10px_28px_-8px_rgba(76,79,224,0.9)]">
-      JP
+    <span className="brand-mark shrink-0" aria-hidden="true">
+      TF
     </span>
   )
 }
@@ -138,11 +138,8 @@ function NotificationBell({ className = '' }) {
     >
       <BellIcon />
       {hasUnread ? (
-        <span className="absolute -right-1 -top-1 h-4 min-w-4 rounded-full">
-          <span className="badge-pulse" />
-          <span className="relative flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
+        <span className="notification-count absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold">
+          {unreadCount > 9 ? '9+' : unreadCount}
         </span>
       ) : null}
     </Link>
@@ -190,9 +187,9 @@ function ProfileMenu({ user, onLogout, className = '' }) {
         aria-haspopup="menu"
         aria-label="Open account menu"
         aria-expanded={open}
-        className="flex items-center justify-center rounded-full transition-transform hover:scale-105"
+        className="flex items-center justify-center rounded-full"
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-black text-indigo-700 ring-2 ring-transparent transition-shadow hover:ring-indigo-200">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
           {initialsFromEmail(user?.email)}
         </span>
       </button>
@@ -200,7 +197,7 @@ function ProfileMenu({ user, onLogout, className = '' }) {
       {open ? (
         <div
           role="menu"
-          className="dropdown-panel dropdown-in absolute right-0 top-[calc(100%+0.65rem)] w-64 p-2"
+          className="dropdown-panel absolute right-0 top-[calc(100%+0.65rem)] w-64 p-2"
         >
           <div className="px-3 py-2.5">
             <p className="truncate text-sm font-semibold text-slate-900">{user?.email}</p>
@@ -238,7 +235,8 @@ export default function AppLayout({ children }) {
   const navigate = useNavigate()
   const location = useLocation()
   const isAuthScreen = location.pathname === '/auth'
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [openMenuPath, setOpenMenuPath] = useState(null)
+  const menuOpen = openMenuPath === location.key
   const [theme, setTheme] = useState(getInitialTheme)
 
   useEffect(() => {
@@ -247,14 +245,10 @@ export default function AppLayout({ children }) {
   }, [theme])
 
   useEffect(() => {
-    setMenuOpen(false)
-  }, [location.pathname])
-
-  useEffect(() => {
     if (location.hash) {
       const target = document.getElementById(location.hash.slice(1))
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        target.scrollIntoView({ block: 'start' })
         return
       }
     }
@@ -266,71 +260,62 @@ export default function AppLayout({ children }) {
   }
 
   const visibleLinks = isAuthenticated
-    ? navLinks.filter((link) => !link.adminOnly || user?.role === 'ADMIN')
+    ? navLinks.filter((link) =>
+        (!link.adminOnly || user?.role === 'ADMIN') && (!link.candidateOnly || user?.role === 'JOB_SEEKER'))
     : []
 
   async function handleLogout() {
     await logout()
-    setMenuOpen(false)
+    setOpenMenuPath(null)
     navigate('/auth')
   }
 
   return (
     <div className="flex min-h-screen flex-col text-slate-900 antialiased">
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-[1680px] items-center gap-2 px-4 py-3 sm:px-6 sm:gap-4 md:py-3.5 lg:px-10">
-          <div className="flex min-w-0 items-center gap-3 lg:gap-5">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:bg-white focus:p-3">
+        Skip to content
+      </a>
+      <header className="app-header sticky top-0 z-40">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-4 py-3 sm:gap-5 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-8">
             <Link
               to={isAuthenticated ? '/' : '/auth'}
-              className="nav-title group flex shrink-0 items-center gap-3"
-              onClick={() => setMenuOpen(false)}
+              className="flex shrink-0 items-center gap-2.5"
+              onClick={() => setOpenMenuPath(null)}
             >
               <LogoMark />
-              <span className="hidden leading-tight sm:block">
-                <span className="block text-[1.05rem] font-black tracking-tight text-slate-900">
-                  Job Portal
-                </span>
-                <span className="block text-[0.65rem] font-bold uppercase tracking-[0.2em] text-indigo-500">
-                  Control Deck
-                </span>
-              </span>
+              <span className="text-base font-bold tracking-tight">TalentFlow</span>
             </Link>
 
             {visibleLinks.length > 0 ? (
-              <span aria-hidden className="hidden h-6 w-px shrink-0 bg-slate-200 lg:block" />
+              <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+                {visibleLinks.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    className="nav-link"
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </nav>
             ) : null}
-
-            <nav className="hidden flex-wrap items-center gap-1.5 lg:flex">
-              {visibleLinks.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors ${
-                      isActive
-                        ? 'bg-slate-900 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-            </nav>
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <ThemeToggle theme={theme} onToggle={toggleTheme} className="hidden sm:inline-flex" />
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
             {isAuthenticated ? (
               <>
-                <NotificationBell className="hidden sm:inline-flex" />
-                <ProfileMenu user={user} onLogout={handleLogout} className="hidden sm:block" />
+                <NotificationBell />
+                <ProfileMenu user={user} onLogout={handleLogout} />
                 <button
                   type="button"
-                  onClick={() => setMenuOpen((prev) => !prev)}
+                  onClick={() => setOpenMenuPath(menuOpen ? null : location.key)}
                   aria-label="Toggle navigation menu"
                   aria-expanded={menuOpen}
-                  className="btn btn-secondary btn-sm !px-2.5 lg:hidden"
+                  aria-controls="mobile-navigation"
+                  className="theme-toggle lg:hidden"
                 >
                   <span className="flex flex-col gap-[3px]">
                     <span className="block h-[2px] w-4 rounded-full bg-slate-700" />
@@ -342,62 +327,38 @@ export default function AppLayout({ children }) {
             ) : (
               !isAuthScreen && (
                 <Link to="/auth" className="btn btn-primary btn-sm">
-                  Login
+                  Sign in
                 </Link>
               )
             )}
           </div>
         </div>
 
-        {isAuthenticated && menuOpen ? (
-          <div className="border-t border-slate-200/80 bg-white/95 px-4 py-3 lg:hidden">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-xs font-black text-indigo-700">
-                  {initialsFromEmail(user?.email)}
-                </span>
-                <div className="leading-tight">
-                  <p className="max-w-[14rem] truncate text-xs font-semibold text-slate-700">{user?.email}</p>
-                  <span className="badge badge-info">{user?.role || 'User'}</span>
-                </div>
-              </div>
-              <ThemeToggle theme={theme} onToggle={toggleTheme} className="sm:hidden" />
-            </div>
-            <nav className="flex flex-col gap-1">
-              {visibleLinks.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
-                      isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-              <Link
-                to="/profile#settings"
-                onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+        {isAuthenticated ? (
+          <nav
+            id="mobile-navigation"
+            aria-label="Mobile navigation"
+            hidden={!menuOpen}
+            className="mobile-nav space-y-1 px-4 py-3 lg:hidden"
+          >
+            {visibleLinks.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/'}
+                onClick={() => setOpenMenuPath(null)}
+                className="nav-link"
               >
-                Account settings
-              </Link>
-            </nav>
-            <button type="button" onClick={handleLogout} className="btn btn-danger btn-sm mt-3 w-full">
-              Logout
-            </button>
-          </div>
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
         ) : null}
       </header>
 
-      <main className="mx-auto w-full max-w-[1680px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">{children}</main>
-
-      <footer className="border-t border-slate-200/70 px-4 py-5 text-center text-xs text-slate-400">
-        Job Portal Control Deck &middot; internal operations tooling
-      </footer>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+        {children}
+      </main>
     </div>
   )
 }

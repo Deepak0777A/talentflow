@@ -15,11 +15,9 @@ final class HttpCachePaths {
     private static final List<Pattern> CACHEABLE_PATTERNS = List.of(
             Pattern.compile("^/api/jobs$"),
             Pattern.compile("^/api/jobs/search$"),
-            Pattern.compile("^/api/jobs/\\d+$"),
             Pattern.compile("^/api/jobs/company/\\d+$"),
             Pattern.compile("^/api/companies$"),
             Pattern.compile("^/api/companies/\\d+$"),
-            Pattern.compile("^/api/companies/\\d+/recruiters$"),
             Pattern.compile("^/api/users/skills$")
     );
 

@@ -23,9 +23,8 @@ public class ApplicationEventProducer {
         );
         try {
             kafkaTemplate.send(topic, payload);
-            log.info("Published application event: {}", payload);
-        } catch (Exception e) {
-            log.warn("Failed to publish application event (Kafka may be down): {}", e.getMessage());
+        } catch (RuntimeException ex) {
+            log.warn("Application event could not be sent: {}", ex.getClass().getSimpleName());
         }
     }
 }

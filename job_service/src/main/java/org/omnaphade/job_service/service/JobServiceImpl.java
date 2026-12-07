@@ -65,7 +65,7 @@ public class JobServiceImpl implements IJobService {
     @Cacheable(value = CacheConfig.JOBS_LIST, key = "{#page, #size, #sortBy, #sortDir}")
     public Page<JobResponseDTO> getAllJobs(int page, int size, String sortBy, String sortDir) {
         Pageable pageable = buildPageable(page, size, sortBy, sortDir);
-        return jobRepository.findAll(pageable)
+        return jobRepository.findByStatusNot(JobStatus.DRAFT, pageable)
                 .map(job -> withSkills(JobMapper.toDTO(job)));
     }
 
@@ -73,7 +73,7 @@ public class JobServiceImpl implements IJobService {
     @Cacheable(value = CacheConfig.JOBS_BY_COMPANY, key = "{#companyId, #page, #size, #sortBy, #sortDir}")
     public Page<JobResponseDTO> getJobsByCompany(Long companyId, int page, int size, String sortBy, String sortDir) {
         Pageable pageable = buildPageable(page, size, sortBy, sortDir);
-        return jobRepository.findByCompanyId(companyId, pageable)
+        return jobRepository.findByCompanyIdAndStatusNot(companyId, JobStatus.DRAFT, pageable)
                 .map(job -> withSkills(JobMapper.toDTO(job)));
     }
 
@@ -93,6 +93,7 @@ public class JobServiceImpl implements IJobService {
         job.setSalaryMax(dto.getMaxSalary());
         job.setJobType(dto.getJobType());
         job.setExperienceRequired(dto.getExperienceRequired());
+        job.setApplicationDeadline(dto.getApplicationDeadline());
         Job saved = jobRepository.save(job);
         if (dto.getSkills() != null) {
             jobSkillRepository.deleteByJobId(saved.getId());
@@ -139,7 +140,9 @@ public class JobServiceImpl implements IJobService {
 
     @Override
     public void saveJob(Long userId, Long jobId) {
-        findById(jobId);
+        if (findById(jobId).getStatus() == JobStatus.DRAFT) {
+            throw new ResourceNotFoundException("Job not found: " + jobId);
+        }
         if (savedJobRepository.existsByUserIdAndJobId(userId, jobId)) {
             throw new DuplicateResourceException("Job already saved: " + jobId);
         }
@@ -156,7 +159,7 @@ public class JobServiceImpl implements IJobService {
     @Override
     public Page<JobResponseDTO> getSavedJobs(Long userId, int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(size, 1), Sort.by(Sort.Direction.DESC, "savedAt"));
-        return savedJobRepository.findByUserId(userId, pageable)
+        return savedJobRepository.findVisibleByUserId(userId, JobStatus.DRAFT, pageable)
                 .map(savedJob -> withSkills(JobMapper.toDTO(findById(savedJob.getJobId()))));
     }
 

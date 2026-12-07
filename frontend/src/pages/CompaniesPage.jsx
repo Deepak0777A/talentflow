@@ -21,6 +21,8 @@ export default function CompaniesPage() {
   const [companyIdLookup, setCompanyIdLookup] = useState('')
   const [updateId, setUpdateId] = useState('')
   const [deleteId, setDeleteId] = useState('')
+  const [ownerCompanyId, setOwnerCompanyId] = useState('')
+  const [ownerUserId, setOwnerUserId] = useState('')
   const [recruiterCompanyId, setRecruiterCompanyId] = useState('')
   const [recruiterUserId, setRecruiterUserId] = useState('')
   const [recruiterDesignation, setRecruiterDesignation] = useState('')
@@ -166,11 +168,25 @@ export default function CompaniesPage() {
     }
   }
 
+  async function assignOwner(event) {
+    event.preventDefault()
+    setError('')
+    setSuccess('')
+    try {
+      await api.put(`/api/companies/${ownerCompanyId}/owner`, null, { params: { userId: ownerUserId } })
+      setSuccess('Company owner assigned')
+      setOwnerCompanyId('')
+      setOwnerUserId('')
+    } catch (err) {
+      setError(getErrorMessage(err))
+    }
+  }
+
   const canCreate = role === 'RECRUITER' || role === 'ADMIN'
 
   return (
     <div className="space-y-6">
-      <SectionCard title="Companies Module" subtitle="Public listing + recruiter/admin company creation.">
+      <SectionCard page title="Companies">
         <ErrorMessage text={error} />
         <SuccessMessage text={success} />
 
@@ -211,7 +227,7 @@ export default function CompaniesPage() {
       </SectionCard>
 
       {canCreate ? (
-        <SectionCard title="Create Company" subtitle="Bound to POST /api/companies.">
+        <SectionCard title="Create a company">
           <form className="grid gap-3 md:grid-cols-2" onSubmit={createCompany}>
             <input
               className="input"
@@ -275,11 +291,29 @@ export default function CompaniesPage() {
         </SectionCard>
       ) : null}
 
+      {role === 'ADMIN' ? (
+        <SectionCard title="Assign a company owner">
+          <form className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={assignOwner}>
+            <label>
+              <span className="field-label">Company ID</span>
+              <input className="input" type="number" min="1" required value={ownerCompanyId}
+                onChange={(event) => setOwnerCompanyId(event.target.value)} />
+            </label>
+            <label>
+              <span className="field-label">Recruiter account ID</span>
+              <input className="input" type="number" min="1" required value={ownerUserId}
+                onChange={(event) => setOwnerUserId(event.target.value)} />
+            </label>
+            <button className="btn btn-primary" type="submit">Assign owner</button>
+          </form>
+        </SectionCard>
+      ) : null}
+
       {canCreate ? (
-        <SectionCard title="Recruiter Management" subtitle="Mapped recruiter sub-resource endpoints.">
+        <SectionCard title="Manage recruiters">
           <div className="grid gap-4 lg:grid-cols-3">
             <form className="grid gap-3" onSubmit={addRecruiter}>
-              <p className="text-sm font-semibold text-slate-700">POST /api/companies/{'{id}'}/recruiters</p>
+              <p className="text-sm font-semibold text-slate-700">Add a recruiter</p>
               <input
                 className="input"
                 placeholder="Company ID"
@@ -304,7 +338,7 @@ export default function CompaniesPage() {
             </form>
 
             <form className="grid gap-3" onSubmit={loadRecruiters}>
-              <p className="text-sm font-semibold text-slate-700">GET /api/companies/{'{id}'}/recruiters</p>
+              <p className="text-sm font-semibold text-slate-700">Find recruiters by company</p>
               <input
                 className="input"
                 placeholder="Company ID"

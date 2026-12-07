@@ -6,11 +6,13 @@ import org.omnaphade.application_service.dtos.ApplicationCreateDTO;
 import org.omnaphade.application_service.dtos.ApplicationResponseDTO;
 import org.omnaphade.application_service.entities.Application;
 import org.omnaphade.application_service.entities.ApplicationStatus;
+import org.omnaphade.application_service.entities.ApplicationStageChange;
 import org.omnaphade.application_service.exception.BadRequestException;
 import org.omnaphade.application_service.exception.ResourceNotFoundException;
 import org.omnaphade.application_service.kafka.ApplicationEventProducer;
 import org.omnaphade.application_service.mapper.ApplicationMapper;
 import org.omnaphade.application_service.repository.ApplicationRepository;
+import org.omnaphade.application_service.repository.ApplicationStageHistoryRepository;
 import org.omnaphade.application_service.storage.FileStorageService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,7 @@ public class ApplicationServiceImpl implements IApplicationService {
     );
 
     private final ApplicationRepository applicationRepository;
+    private final ApplicationStageHistoryRepository stageHistory;
     private final ApplicationEventProducer eventProducer;
     private final FileStorageService fileStorageService;
 
@@ -41,7 +44,9 @@ public class ApplicationServiceImpl implements IApplicationService {
         }
         Application application = ApplicationMapper.toEntity(dto);
         application.setStatus(ApplicationStatus.APPLIED);
-        return ApplicationMapper.toDTO(applicationRepository.save(application));
+        Application saved = applicationRepository.save(application);
+        stageHistory.save(new ApplicationStageChange(saved.getId(), null, ApplicationStatus.APPLIED, saved.getUserId()));
+        return ApplicationMapper.toDTO(saved);
     }
 
     @Override
@@ -62,16 +67,23 @@ public class ApplicationServiceImpl implements IApplicationService {
     }
 
     @Override
-    public ApplicationResponseDTO updateStatus(Long id, ApplicationStatus status) {
+    public ApplicationResponseDTO updateStatus(Long id, ApplicationStatus status, Long actorUserId) {
         Application application = findById(id);
-        validateStatusTransition(application.getStatus(), status);
+        ApplicationStatus previous = application.getStatus();
+        validateStatusTransition(previous, status);
         application.setStatus(status);
-        ApplicationResponseDTO result = ApplicationMapper.toDTO(applicationRepository.save(application));
+        ApplicationResponseDTO result = ApplicationMapper.toDTO(applicationRepository.saveAndFlush(application));
+        stageHistory.save(new ApplicationStageChange(id, previous, status, actorUserId));
         eventProducer.publishStatusChanged(
             application.getUserId(), application.getJobId(),
             status.name(), application.getId()
         );
         return result;
+    }
+
+    @Override
+    public List<ApplicationStageChange> getStageHistory(Long id) {
+        return stageHistory.findByApplicationIdOrderByIdAsc(id);
     }
 
     @Override
@@ -83,8 +95,16 @@ public class ApplicationServiceImpl implements IApplicationService {
         if (application.getStatus() == ApplicationStatus.HIRED) {
             throw new BadRequestException("Cannot withdraw a hired application");
         }
+        ApplicationStatus previous = application.getStatus();
+        if (previous == ApplicationStatus.WITHDRAWN) {
+            return;
+        }
+        if (previous == ApplicationStatus.REJECTED) {
+            throw new BadRequestException("Cannot withdraw a rejected application");
+        }
         application.setStatus(ApplicationStatus.WITHDRAWN);
         applicationRepository.save(application);
+        stageHistory.save(new ApplicationStageChange(id, previous, ApplicationStatus.WITHDRAWN, userId));
     }
 
     @Override

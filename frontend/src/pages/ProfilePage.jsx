@@ -4,7 +4,7 @@ import { ErrorMessage, SuccessMessage } from '../components/Message'
 import { EmptyState, ListSkeleton } from '../components/StateBlocks'
 import { useConfirm } from '../components/ConfirmDialogProvider'
 import { useAuth } from '../context/AuthContext'
-import { useJobAlertPreference } from '../hooks/useJobAlertPreference'
+import { useNotificationPreferences } from '../hooks/useNotificationPreferences'
 import { api, getErrorMessage } from '../lib/api'
 
 function Switch({ checked, onChange, label }) {
@@ -60,7 +60,7 @@ export default function ProfilePage() {
   const [settingsNewPassword, setSettingsNewPassword] = useState('')
   const [settingsConfirmPassword, setSettingsConfirmPassword] = useState('')
   const [newEmail, setNewEmail] = useState('')
-  const [jobAlertsEnabled, setJobAlertsEnabled] = useJobAlertPreference()
+  const preferences = useNotificationPreferences()
 
   async function loadProfile() {
     if (!user?.id) return
@@ -283,15 +283,15 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Profile Module"
-        subtitle="Create/update profile and manage user skills from user_service."
+        page
+        title="My profile"
         right={
           <button
             type="button"
             onClick={loadProfile}
             className="btn btn-accent btn-sm"
           >
-            Load My Profile
+            Refresh profile
           </button>
         }
       >
@@ -371,7 +371,7 @@ export default function ProfilePage() {
         </form>
       </SectionCard>
 
-      <SectionCard id="settings" title="Account Settings" subtitle="Manage your login, contact details, and notification preferences.">
+      <SectionCard id="settings" title="Account settings">
         <div className="grid gap-6 lg:grid-cols-2">
           <form className="grid gap-3" onSubmit={updateMyPassword}>
             <p className="text-sm font-semibold text-slate-700">Change password</p>
@@ -430,15 +430,15 @@ export default function ProfilePage() {
           <div>
             <p className="text-sm font-semibold text-slate-700">Job alert notifications</p>
             <p className="field-hint max-w-md">
-              Hide JOB_ALERT items from your Notifications view on this device. This is a local browser
-              preference &mdash; it filters what you see here, it doesn&rsquo;t stop the server from generating them.
+              Your account preference controls whether job alerts appear in the inbox.
             </p>
           </div>
-          <Switch checked={jobAlertsEnabled} onChange={setJobAlertsEnabled} label="Toggle job alert notifications" />
+          {preferences.error ? <p role="alert" className="text-sm text-red-700">{getErrorMessage(preferences.error)}</p> : null}
+          {preferences.busy ? <span role="status">Loading preference…</span> : <Switch checked={preferences.jobAlertsVisible} onChange={preferences.setJobAlertsVisible} label="Toggle job alert notifications" />}
         </div>
       </SectionCard>
 
-      <SectionCard title="Skills Module" subtitle="Bind skills to your profile using name-based API.">
+      <SectionCard title="My skills">
         <form className="flex flex-col gap-3 sm:flex-row" onSubmit={addSkill}>
           <input
             className="input flex-1"
@@ -491,7 +491,6 @@ export default function ProfilePage() {
 
       <SectionCard
         title="Skill Catalog"
-        subtitle="Mapped to GET/POST /api/users/skills for centralized skill taxonomy."
         right={
           <button
             type="button"
@@ -538,7 +537,6 @@ export default function ProfilePage() {
 
       <SectionCard
         title="Profiles Directory"
-        subtitle="Mapped to GET /api/users. Useful for admin and operational visibility."
         right={
           <button
             type="button"
@@ -568,10 +566,10 @@ export default function ProfilePage() {
         ) : null}
       </SectionCard>
 
-      <SectionCard title="Auth User Ops" subtitle="Mapped auth endpoints for user lookup, password update, and delete.">
+      <SectionCard id="account-management" title="Account management">
         <div className="grid gap-6 lg:grid-cols-3">
           <form className="grid gap-3" onSubmit={lookupAuthUser}>
-            <p className="text-sm font-semibold text-slate-700">GET /api/auth/users/{'{id}'}</p>
+            <p className="text-sm font-semibold text-slate-700">Find an account</p>
             {isAdmin ? (
               <input
                 className="input"
@@ -595,7 +593,7 @@ export default function ProfilePage() {
           </form>
 
           <form className="grid gap-3" onSubmit={updatePassword}>
-            <p className="text-sm font-semibold text-slate-700">PUT /api/auth/users/{'{id}'}/password</p>
+            <p className="text-sm font-semibold text-slate-700">Change an account password</p>
             {isAdmin ? (
               <input
                 className="input"
@@ -629,7 +627,7 @@ export default function ProfilePage() {
 
           {isAdmin ? (
             <form className="grid gap-3" onSubmit={deleteAuthUser}>
-              <p className="text-sm font-semibold text-slate-700">DELETE /api/auth/users/{'{id}'}</p>
+              <p className="text-sm font-semibold text-slate-700">Delete an account</p>
               <input
                 className="input"
                 placeholder="User ID"

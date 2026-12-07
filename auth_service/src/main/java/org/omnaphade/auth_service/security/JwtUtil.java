@@ -20,7 +20,6 @@ public class JwtUtil {
     private SecretKey key;
 
     private final long accessTokenValidityMs = 15 * 60 * 1000;
-    private final long refreshTokenValidityMs = 7 * 24 * 60 * 60 * 1000;
 
     private final MacAlgorithm algorithm = Jwts.SIG.HS256;
 
@@ -39,19 +38,10 @@ public class JwtUtil {
                 .compact();
     }
 
-    public String generateRefreshToken(Long userId) {
-        return Jwts.builder()
-                .subject(String.valueOf(userId))
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + refreshTokenValidityMs))
-                .signWith(key, algorithm)
-                .compact();
-    }
-
     public boolean validateToken(String token) {
         try {
-            Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
-            return true;
+            String role = getRoleFromToken(token);
+            return role != null && !role.isBlank() && getUserIdFromToken(token) > 0;
         } catch (Exception ex) {
             return false;
         }
